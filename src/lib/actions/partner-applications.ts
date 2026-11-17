@@ -365,6 +365,53 @@ export async function setPartnerBusinessNumber(id: string, formData: FormData) {
   redirect(`/partner-applications/${id}`);
 }
 
+// 직원이 증빙 자료(사업자등록증·코트 사진·SNS 캡처)를 나중에 추가한다.
+// 신청 때 사업자등록증을 못 올린 업체가 메일·카톡으로 보내온 파일을 신청서에 붙이는 용도다.
+// 파일은 서버 액션으로 올리므로(Vercel 요청 크기 제한) 4MB 이하만 받는다.
+const ADMIN_MAX_FILE_BYTES = 4 * 1024 * 1024;
+
+export async function addPartnerAttachment(id: string, formData: FormData) {
+  const supabase = createClient();
+  const kind = String(formData.get("kind") ?? "");
+  if (!(ATTACHMENT_KINDS as readonly string[]).includes(kind)) throw new Error("자료 종류를 선택해주세요.");
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) throw new Error("파일을 선택해주세요.");
+  if (!ALLOWED_TYPES.includes(file.type)) throw new Error("사진(JPG·PNG·WEBP·HEIC) 또는 PDF만 올릴 수 있습니다.");
+  if (file.size > ADMIN_MAX_FILE_BYTES) throw new Error("파일 하나는 4MB 이하여야 합니다. 사진은 용량을 줄여서 올려주세요.");
+
+  // RLS상 관리자만 행이 보인다. 행이 보였다는 것 자체가 권한 확인이다.
+  const { data: app } = await supabase
+    .from("partner_applications")
+    .select("id, attachments, pii_purged_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!app) throw new Error("신청서를 찾을 수 없습니다.");
+  if (app.pii_purged_at) throw new Error("개인정보가 삭제된 신청서에는 자료를 추가할 수 없습니다.");
+  const current = (app.attachments ?? []) as PartnerApplicationAttachment[];
+  if (current.length >= 20) throw new Error("첨부는 신청서당 최대 20개까지 둘 수 있습니다.");
+
+  const ext = file.type === "application/pdf" ? "pdf" : file.type.split("/")[1];
+  const path = `applications/${id}/${kind}-${Date.now()}.${ext}`;
+  const admin = createAdminClient();
+  const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+  if (uploadError) throw new Error(`업로드하지 못했습니다: ${uploadError.message}`);
+
+  const name = file.name.normalize("NFC").slice(0, 200);
+  const next: PartnerApplicationAttachment[] = [...current, { kind: kind as PartnerApplicationAttachment["kind"], path, name }];
+  const { error } = await supabase
+    .from("partner_applications")
+    .update({ attachments: next, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) {
+    // 신청서에 연결하지 못했으면 방금 올린 파일이 남지 않게 지운다.
+    await admin.storage.from(BUCKET).remove([path]);
+    throw new Error(error.message);
+  }
+
+  revalidatePath(`/partner-applications/${id}`);
+  redirect(`/partner-applications/${id}`);
+}
+
 const rejectSchema = z.object({
   decision_message: z.string().trim().min(1, "거절 메시지를 입력해주세요").max(1000),
 });
