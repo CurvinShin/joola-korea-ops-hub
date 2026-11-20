@@ -100,6 +100,18 @@ export async function placeDealerCartOrder(
     return { ok: false, message: `주문 상품 등록에 실패했습니다: ${itemsError.message}` };
   }
 
+  // 주문이 접수됐으니 서버에 자동 저장해 둔 장바구니는 비운다(0085). 실패해도
+  // 주문 결과에는 영향이 없다 — 화면의 장바구니가 비워지면 자동 저장이 한 번 더
+  // 지운다.
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) await supabase.from("dealer_saved_carts").delete().eq("user_id", user.id);
+  } catch (e) {
+    console.error("saved cart clear failed", e);
+  }
+
   revalidatePath("/order");
   return {
     ok: true,

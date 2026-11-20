@@ -9,6 +9,7 @@ import { NoticeBanner } from "@/components/notices/NoticeBanner";
 import type { DealerPromo } from "@/lib/utils/promo-pricing";
 import { fillProductNames } from "@/lib/queries/dealer-order-product-names";
 import { sumPriorPromoQuantity } from "@/lib/utils/dealer-cart-pricing";
+import { sanitizeSavedCartLines } from "@/lib/utils/saved-cart";
 
 export const dynamic = "force-dynamic";
 
@@ -169,6 +170,18 @@ export default async function OrderPage({
     }
   }
 
+  // 자동 저장해 둔 장바구니(0085). 주문 수정(?edit=) 중에는 그 주문 품목으로 장바구니를
+  // 채우므로 불러오지 않는다. 마이그레이션 전이라 테이블이 없으면 조용히 빈 장바구니.
+  let savedCartLines = sanitizeSavedCartLines([]);
+  if (!searchParams?.edit && user) {
+    const { data: savedCart } = await supabase
+      .from("dealer_saved_carts")
+      .select("items")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    savedCartLines = sanitizeSavedCartLines(savedCart?.items);
+  }
+
   return (
     <div className="space-y-6">
       <NoticeBanner dealerId={profile.dealer_id} />
@@ -211,6 +224,7 @@ export default async function OrderPage({
               editOrder={editOrder}
               reorder={reorder}
               promos={promos}
+              savedCart={savedCartLines}
             />
           ) : (
             <p className="py-8 text-center text-sm text-slate-400">등록된 제품이 없습니다.</p>

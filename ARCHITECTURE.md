@@ -71,6 +71,7 @@ module) and how they relate:
 | `inventory_status` | **View**, not a table — joins products+inventory and computes `available_stock` and `is_low_stock` so that math lives in one place | reads `products`, `inventory` |
 | `dealer_product_demand` | What each dealer says they want, for demand-vs-stock comparisons | `dealer_id`, `product_id` |
 | `dealer_orders` / `dealer_order_items` | Dealer order history, feeds YTD purchase amount | `dealer_id`, `product_id` |
+| `dealer_saved_carts` | Dealer cart auto-save (one row per login; product id, qty, demo flag only — prices/stock recomputed on restore). Cleared when an order is placed (0085) | `user_id`, `dealer_id` |
 | `sales_transactions` | Unified sales feed across dealer/e-commerce/event channels (for the Sales module's rollups) | optional `product_id`, `dealer_id`, `event_id` |
 | `sales_targets` | Monthly target per channel (or overall) | — |
 | `purchase_orders` / `purchase_order_items` | Import/PO tracking | `product_id` |
