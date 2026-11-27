@@ -125,6 +125,7 @@ export default async function OrderPage({
             mapPrice: Number(product.unit_price ?? 0),
             productType: product.product_type,
             fixedDealerPrice: product.fixed_dealer_price,
+            demoDiscountPercent: product.demo_discount_percent ?? null,
             availableStock: product.available_stock,
             quantity: it.quantity,
             isDemo: it.is_demo,

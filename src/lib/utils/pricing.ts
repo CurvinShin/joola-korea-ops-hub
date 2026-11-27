@@ -8,10 +8,13 @@
  *     rounded to the nearest ₩100.
  *   - apparel: flat 60% off MSRP for every dealer regardless of their
  *     individual discount rate, no VAT adjustment, rounded to the nearest ₩1.
- *   - demo purchase ("데모구매"): fixed 65% off MSRP, VAT excluded first,
+ *   - demo purchase ("데모구매"): 65% off MSRP by default, VAT excluded first,
  *     same rounding as hardgoods. Applies uniformly across product types —
  *     dealers never receive free samples, a demo purchase is simply billed
- *     at this fixed discount instead of the dealer's normal rate.
+ *     at this fixed discount instead of the dealer's normal rate. A product
+ *     can carry its own demo discount (products.demo_discount_percent, e.g.
+ *     55 for the discontinued PRO IV paddles, whose regular price is already
+ *     heavily discounted); it replaces the 65% for that product only.
  *   - fixed dealer price override: a handful of items (e.g. team socks) are
  *     sold at a flat supply price agreed with dealers that doesn't track the
  *     hardgoods/apparel formulas at all — set products.fixed_dealer_price
@@ -26,7 +29,7 @@
 export type ProductType = "hardgoods" | "apparel";
 
 const VAT_RATE = 0.1;
-const DEMO_DISCOUNT = 0.65;
+const DEFAULT_DEMO_DISCOUNT_PERCENT = 65;
 const APPAREL_DISCOUNT = 0.6;
 
 function round100(n: number): number {
@@ -46,8 +49,9 @@ export function calcApparelPrice(mapPrice: number): number {
   return clampNonNegative(Math.round(mapPrice * (1 - APPAREL_DISCOUNT)));
 }
 
-export function calcDemoPrice(mapPrice: number): number {
-  return clampNonNegative(round100((mapPrice / (1 + VAT_RATE)) * (1 - DEMO_DISCOUNT)));
+export function calcDemoPrice(mapPrice: number, demoDiscountPercent?: number | null): number {
+  const discount = (demoDiscountPercent ?? DEFAULT_DEMO_DISCOUNT_PERCENT) / 100;
+  return clampNonNegative(round100((mapPrice / (1 + VAT_RATE)) * (1 - discount)));
 }
 
 /**
@@ -63,9 +67,10 @@ export function calcDealerUnitPrice(params: {
   discountRatePercent: number;
   isDemo: boolean;
   fixedDealerPrice?: number | null;
+  demoDiscountPercent?: number | null;
 }): number {
-  const { mapPrice, productType, discountRatePercent, isDemo, fixedDealerPrice } = params;
-  if (isDemo) return calcDemoPrice(mapPrice);
+  const { mapPrice, productType, discountRatePercent, isDemo, fixedDealerPrice, demoDiscountPercent } = params;
+  if (isDemo) return calcDemoPrice(mapPrice, demoDiscountPercent);
   if (fixedDealerPrice != null) return fixedDealerPrice;
   if (productType === "apparel") return calcApparelPrice(mapPrice);
   return calcHardgoodsPrice(mapPrice, discountRatePercent);
