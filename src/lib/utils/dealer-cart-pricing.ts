@@ -165,7 +165,7 @@ export async function priceCartItemsForDealer(
   const productIds = [...new Set(items.map((i) => i.productId))];
   const { data: products, error: productsError } = await supabase
     .from("dealer_catalog")
-    .select("product_id, name, unit_price, product_type, fixed_dealer_price, category, demo_purchase_allowed")
+    .select("product_id, name, unit_price, product_type, fixed_dealer_price, demo_discount_percent, category, demo_purchase_allowed")
     .in("product_id", productIds);
   if (productsError || !products) {
     return { ok: false, message: "상품 정보를 불러오지 못했습니다." };
@@ -233,6 +233,7 @@ export async function priceCartItemsForDealer(
           discountRatePercent,
           isDemo: it.isDemo,
           fixedDealerPrice: product.fixed_dealer_price,
+          demoDiscountPercent: product.demo_discount_percent,
         });
     subtotal += unitPrice * it.quantity;
     if (product.category === "패들") paddleQty += it.quantity;

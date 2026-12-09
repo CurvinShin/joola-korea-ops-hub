@@ -116,6 +116,8 @@ export interface Product {
   // for regular orders (e.g. team socks sold at an agreed flat price).
   // Demo purchases ignore this and always use the 65%-off-MSRP formula.
   fixed_dealer_price: number | null;
+  // 이 상품만의 데모구매 할인율(%, 0088). null이면 기본 65%. 예: 단종된 PRO IV는 55.
+  demo_discount_percent?: number | null;
   // Some paddles ship with a separate dedicated "demo" SKU from JOOLA
   // instead of relying on the app's own demo-purchase checkbox (e.g. a
   // regular retail SKU + a "(Demo)" SKU at the same MAP price). For those,
@@ -172,6 +174,8 @@ export interface DealerCatalogRow {
   product_type: ProductType;
   fixed_dealer_price: number | null;
   demo_purchase_allowed: boolean;
+  // 이 상품만의 데모구매 할인율(%, 0088). null이면 기본 65%. 0088 적용 전에는 undefined일 수 있다.
+  demo_discount_percent?: number | null;
   // 신제품으로 등록된 날짜(0045). 없으면 null — 0045 적용 전에는 undefined일 수 있다.
   new_arrival_batch?: string | null;
 }
@@ -467,6 +471,8 @@ export interface ProductPromotion {
   max_qty_per_dealer: number | null;
   starts_on: string;
   ends_on: string;
+  // 딜러 주문 마감일(0055). null이면 ends_on까지 주문 가능.
+  dealer_order_until: string | null;
   active: boolean;
   created_at: string;
   updated_at: string;

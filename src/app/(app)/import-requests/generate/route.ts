@@ -52,7 +52,6 @@ export async function POST(req: Request) {
   type Need = { id: string; sku: string; product_name: string; category: string | null; quantity: number; note: string | null; created_at: string };
   let needs: Need[] = [];
   if (includeNeeds) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any).from("import_needs").select("id, sku, product_name, category, quantity, note, created_at").eq("status", "open").order("created_at", { ascending: true });
     if (error) return new NextResponse(error.message, { status: 500 });
     needs = (data ?? []) as Need[];

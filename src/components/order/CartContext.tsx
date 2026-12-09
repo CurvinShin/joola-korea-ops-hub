@@ -14,6 +14,8 @@ export interface CartItem {
   mapPrice: number;
   productType: DealerCatalogRow["product_type"];
   fixedDealerPrice: number | null;
+  // 상품별 데모구매 할인율(%). 없으면 기본 65% (products.demo_discount_percent, 0088).
+  demoDiscountPercent: number | null;
   availableStock: number;
   quantity: number;
   isDemo: boolean;
@@ -82,6 +84,7 @@ export function CartProvider({
           mapPrice: Number(product.unit_price ?? 0),
           productType: product.product_type,
           fixedDealerPrice: product.fixed_dealer_price,
+          demoDiscountPercent: product.demo_discount_percent ?? null,
           availableStock: product.available_stock,
           quantity,
           isDemo,
@@ -177,6 +180,7 @@ export function calcCartTotals(items: CartItem[], discountRate: number, promoByP
           discountRatePercent: discountRate,
           isDemo: item.isDemo,
           fixedDealerPrice: item.fixedDealerPrice,
+          demoDiscountPercent: item.demoDiscountPercent,
         });
     const lineTotal = unitPrice * item.quantity;
     subtotal += lineTotal;

@@ -8,6 +8,7 @@ import {
   undoPartnerApproval,
   rejectPartnerApplication,
   setPartnerBusinessNumber,
+  addPartnerAttachment,
 } from "@/lib/actions/partner-applications";
 import { decryptSecret } from "@/lib/partner/crypto";
 import { contractStatusLabel, type PartnerContractStatus } from "@/lib/partner/contract-template";
@@ -124,8 +125,12 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
   const storage = attachments.length > 0 ? createAdminClient().storage.from("partner-applications") : null;
   const signed = await Promise.all(
     attachments.map(async (att) => {
-      const { data: s } = await storage!.createSignedUrl(att.path, 60);
-      return { ...att, url: s?.signedUrl ?? null };
+      // 같은 파일의 "열기"용과 "내려받기"용 임시 링크를 따로 만든다(내려받기는 브라우저가 파일로 저장).
+      const [{ data: s }, { data: d }] = await Promise.all([
+        storage!.createSignedUrl(att.path, 60),
+        storage!.createSignedUrl(att.path, 60, { download: att.name }),
+      ]);
+      return { ...att, url: s?.signedUrl ?? null, downloadUrl: d?.signedUrl ?? null };
     })
   );
 
@@ -153,6 +158,7 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
     facilityInDiscussion = fac?.partnership_status === "in_discussion";
   }
   const setBusinessNumberWithId = setPartnerBusinessNumber.bind(null, app.id);
+  const addAttachmentWithId = addPartnerAttachment.bind(null, app.id);
   const defaultTier: FacilityTier = app.expected_tier ?? "champion";
 
   return (
@@ -264,15 +270,52 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
                 <p key={s.path}>
                   {attachmentLabel[s.kind]} ·{" "}
                   {s.url ? (
-                    <a href={s.url} target="_blank" rel="noreferrer" className="text-brand-700 underline">
-                      {s.name}
-                    </a>
+                    <>
+                      <a href={s.url} target="_blank" rel="noreferrer" className="text-brand-700 underline">
+                        {s.name}
+                      </a>
+                      {s.downloadUrl && (
+                        <>
+                          {" "}
+                          <a
+                            href={s.downloadUrl}
+                            className="ml-1 rounded border border-slate-300 px-1.5 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
+                          >
+                            다운로드
+                          </a>
+                        </>
+                      )}
+                    </>
                   ) : (
                     <span className="text-slate-400">{s.name} (링크 생성 실패)</span>
                   )}
                 </p>
               ))}
               {signed.length > 0 && <p className="text-xs text-slate-400">링크는 1분 동안만 열립니다. 만료되면 새로고침하세요.</p>}
+              {!app.pii_purged_at && (
+                <form action={addAttachmentWithId} className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                  <p className="text-xs text-slate-500">
+                    신청 때 못 올린 자료를 나중에 받았다면 여기에 추가하세요(JPG·PNG·WEBP·HEIC·PDF, 4MB 이하).
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select name="kind" defaultValue="business_license" className="w-auto">
+                      <option value="business_license">사업자등록증</option>
+                      <option value="court_photo">코트 사진</option>
+                      <option value="sns_capture">SNS·DUPR 캡처</option>
+                    </Select>
+                    <input
+                      type="file"
+                      name="file"
+                      required
+                      accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
+                      className="text-xs"
+                    />
+                    <Button type="submit" variant="secondary">
+                      자료 추가
+                    </Button>
+                  </div>
+                </form>
+              )}
             </CardContent>
           </Card>
 

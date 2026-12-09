@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import { useCart } from "@/components/order/CartContext";
 import { Button } from "@/components/ui/Button";
+import { ImageZoom } from "@/components/ui/ImageZoom";
 import { calcDealerUnitPrice } from "@/lib/utils/pricing";
 import { promoUnitPrice, type DealerPromo } from "@/lib/utils/promo-pricing";
 import type { DealerCatalogRow } from "@/lib/types/database.types";
@@ -40,6 +41,7 @@ export function OrderRow({
         discountRatePercent: discountRate,
         isDemo: isDemoPurchase,
         fixedDealerPrice: product.fixed_dealer_price,
+        demoDiscountPercent: product.demo_discount_percent ?? null,
       });
   const subtotal = unitPrice * quantity;
   // 소비자가가 등록되지 않은 상품은 0원으로 보이며 주문되지 않도록 막는다.
@@ -80,15 +82,10 @@ export function OrderRow({
     <div className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-3">
         {product.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <ImageZoom
             src={product.image_url}
             alt={product.name}
-            loading="lazy"
             className="h-14 w-14 rounded-lg border border-slate-200 object-cover"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
           />
         ) : (
           <div className="flex h-14 w-14 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] text-slate-400">
@@ -130,7 +127,7 @@ export function OrderRow({
             <div className="mt-1">
               <label className="flex items-center gap-1.5 text-xs text-slate-500">
                 <input type="checkbox" checked={isDemo} onChange={(e) => setIsDemo(e.target.checked)} />
-                데모구매 (소비자가 65% 할인)
+                데모구매 (소비자가 {product.demo_discount_percent ?? 65}% 할인)
               </label>
               <p className="mt-0.5 text-[11px] text-slate-400">
                 같은 카테고리 정상구매 10개당 1개까지만 데모구매 가능합니다.
