@@ -55,7 +55,6 @@ export default async function ImportRequestsPage({
 
   // 상시 수입 필요 목록 (직접 입력). 테이블이 아직 없으면(마이그레이션 전) 안내만 보여준다.
   type NeedRow = { id: string; sku: string; product_name: string; category: string | null; quantity: number; note: string | null; status: string; created_at: string };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: needData, error: needErr } = await (supabase as any)
     .from("import_needs")
     .select("id, sku, product_name, category, quantity, note, status, created_at")

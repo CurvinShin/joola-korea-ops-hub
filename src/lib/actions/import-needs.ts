@@ -37,7 +37,6 @@ export async function addImportNeed(formData: FormData) {
   }
 
   // 이 테이블은 아직 생성된 타입(database.types.ts)에 없어서 느슨하게 접근한다.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).from("import_needs").insert({ sku, product_name: name, quantity, category, note, created_by: userId });
   if (error) back(`error=${encodeURIComponent(`저장에 실패했습니다: ${error.message}`)}`);
   revalidatePath(BASE);
@@ -49,7 +48,6 @@ export async function deleteImportNeed(formData: FormData) {
   const { supabase } = await requireStaff();
   const id = String(formData.get("id") ?? "");
   if (!id) back("error=" + encodeURIComponent("삭제할 항목을 찾을 수 없습니다."));
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).from("import_needs").delete().eq("id", id);
   if (error) back(`error=${encodeURIComponent(`삭제에 실패했습니다: ${error.message}`)}`);
   revalidatePath(BASE);
@@ -62,7 +60,6 @@ export async function setImportNeedDone(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const done = String(formData.get("done") ?? "") === "1";
   if (!id) back("error=" + encodeURIComponent("항목을 찾을 수 없습니다."));
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("import_needs")
     .update({ status: done ? "done" : "open", updated_at: new Date().toISOString() })
