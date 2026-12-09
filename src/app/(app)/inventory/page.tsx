@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { ProductForm } from "@/components/inventory/ProductForm";
 import { InventoryBrowser } from "@/components/inventory/InventoryBrowser";
 import { INVENTORY_STATUSES, type InventoryStatus } from "@/lib/utils/inventory-status";
+import { allocateBackorder, type BackorderAllocation, type BackorderOrderLine } from "@/lib/utils/backorder-allocation";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,57 @@ export default async function InventoryPage({
   const gapCount = gaps.length;
 
   const backorderCount = (rows ?? []).filter((r) => r.current_stock < 0).length;
+
+  // 백오더 탭: 마이너스 품목마다 "누구에게 못 나가는지"를 계산한다.
+  // 입금 확인돼 재고가 차감됐지만 아직 출고되지 않은 딜러 주문(status = confirmed)만 본다.
+  const backorderAlloc: Record<string, BackorderAllocation> = {};
+  if (status === "backorder") {
+    const shortById = new Map(
+      (rows ?? []).filter((r) => r.current_stock < 0).map((r) => [r.product_id as string, -Number(r.current_stock)])
+    );
+    if (shortById.size > 0) {
+      const { data: itemRows } = await supabase
+        .from("dealer_order_items")
+        .select(
+          "product_id, quantity, is_demo, dealer_orders!inner(id, status, stock_deducted, order_number, payment_confirmed_at, created_at, dealers(name))"
+        )
+        .in("product_id", [...shortById.keys()])
+        .eq("dealer_orders.status", "confirmed")
+        .eq("dealer_orders.stock_deducted", true);
+
+      type OrderJoin = {
+        id: string;
+        order_number: string | null;
+        payment_confirmed_at: string | null;
+        created_at: string;
+        dealers: { name: string } | { name: string }[] | null;
+      };
+      const linesByProduct = new Map<string, BackorderOrderLine[]>();
+      for (const it of (itemRows ?? []) as unknown as {
+        product_id: string;
+        quantity: number;
+        is_demo: boolean;
+        dealer_orders: OrderJoin | OrderJoin[] | null;
+      }[]) {
+        const o = Array.isArray(it.dealer_orders) ? it.dealer_orders[0] : it.dealer_orders;
+        if (!o) continue;
+        const dealer = Array.isArray(o.dealers) ? o.dealers[0] : o.dealers;
+        const list = linesByProduct.get(it.product_id) ?? [];
+        list.push({
+          orderId: o.id,
+          orderNumber: o.order_number,
+          dealerName: dealer?.name ?? "딜러 미확인",
+          quantity: Number(it.quantity),
+          isDemo: !!it.is_demo,
+          confirmedAt: o.payment_confirmed_at ?? o.created_at,
+        });
+        linesByProduct.set(it.product_id, list);
+      }
+      for (const [productId, shortage] of shortById) {
+        backorderAlloc[productId] = allocateBackorder(shortage, linesByProduct.get(productId) ?? []);
+      }
+    }
+  }
 
   const registerGap = searchParams.register ? gaps.find((g) => g.id === searchParams.register) : undefined;
   const registerDefaults = registerGap
@@ -178,7 +230,14 @@ export default async function InventoryPage({
           {error && <p className="p-5 text-sm text-red-600">{error.message}</p>}
           {rows && rows.length > 0 ? (
             <div className="space-y-4 p-4">
-              <InventoryBrowser rows={rows} gaps={gaps} status={status} deleteProduct={deleteProduct} dismissGap={dismissCatalogGap} />
+              <InventoryBrowser
+                rows={rows}
+                gaps={gaps}
+                status={status}
+                deleteProduct={deleteProduct}
+                dismissGap={dismissCatalogGap}
+                backorderAlloc={backorderAlloc}
+              />
             </div>
           ) : (
             <p className="p-8 text-center text-sm text-slate-400">등록된 제품이 없습니다.</p>

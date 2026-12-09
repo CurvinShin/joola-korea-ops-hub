@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import { useCart } from "@/components/order/CartContext";
 import { Button } from "@/components/ui/Button";
+import { ImageZoom } from "@/components/ui/ImageZoom";
 import { calcDealerUnitPrice } from "@/lib/utils/pricing";
 import { promoUnitPrice, type DealerPromo } from "@/lib/utils/promo-pricing";
 import type { DealerCatalogRow } from "@/lib/types/database.types";
@@ -81,15 +82,10 @@ export function OrderRow({
     <div className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-3">
         {product.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <ImageZoom
             src={product.image_url}
             alt={product.name}
-            loading="lazy"
             className="h-14 w-14 rounded-lg border border-slate-200 object-cover"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
           />
         ) : (
           <div className="flex h-14 w-14 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] text-slate-400">

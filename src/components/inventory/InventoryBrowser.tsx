@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Table, Thead, Tr, Th, Td } from "@/components/ui/Table";
 import { CopyNameButton } from "@/components/inventory/CopyNameButton";
+import { ImageZoom } from "@/components/ui/ImageZoom";
+import type { BackorderAllocation } from "@/lib/utils/backorder-allocation";
 import { cn } from "@/lib/utils/cn";
 import { calcDealerUnitPrice } from "@/lib/utils/pricing";
 import { CATEGORY_ORDER } from "@/lib/utils/categoryOrder";
@@ -86,6 +88,37 @@ function PriceCells({ r }: { r: InventoryStatusRow }) {
   );
 }
 
+// 백오더 품목의 대상 주문 목록 — 어느 딜러의 어느 주문에 몇 개를 못 드렸는지.
+function BackorderTargets({ alloc, shortage }: { alloc?: BackorderAllocation; shortage: number }) {
+  if (!alloc || (alloc.shares.length === 0 && alloc.unexplainedQty <= 0)) {
+    return (
+      <span className="text-slate-400">
+        확정된 딜러 주문으로는 확인되지 않습니다 (부족 {shortage}개)
+      </span>
+    );
+  }
+  return (
+    <ul className="space-y-1">
+      {alloc.shares.map((s) => (
+        <li key={s.orderId} className="leading-snug">
+          <span className="font-medium text-slate-900">{s.dealerName}</span>
+          <span className="text-slate-500"> · {s.orderNumber ?? "번호 없음"}</span>
+          <span className="ml-1 font-semibold text-red-600">
+            {s.shortQty}개 부족
+            {s.shortQty < s.orderedQty && <span className="font-normal text-slate-500"> (주문 {s.orderedQty}개 중)</span>}
+          </span>
+          {s.hasDemo && <span className="ml-1 text-amber-600">데모 포함</span>}
+        </li>
+      ))}
+      {alloc.unexplainedQty > 0 && (
+        <li className="text-slate-500">
+          딜러 주문 외 {alloc.unexplainedQty}개 (스마트스토어 판매·직접 출고 등으로 내려간 수량)
+        </li>
+      )}
+    </ul>
+  );
+}
+
 function statusHref(status: InventoryStatus, extra?: string) {
   const params: string[] = [];
   if (status !== "all") params.push(`status=${status}`);
@@ -118,10 +151,13 @@ export function InventoryBrowser({
   status,
   deleteProduct,
   dismissGap,
+  backorderAlloc,
 }: {
   rows: InventoryStatusRow[];
   gaps: CatalogGap[];
   status: InventoryStatus;
+  // 백오더 탭에서 품목별로 "누구에게 못 나가는지" (product_id → 대상 주문). 다른 탭에서는 쓰지 않는다.
+  backorderAlloc?: Record<string, BackorderAllocation>;
   deleteProduct: typeof deleteProductAction;
   dismissGap: typeof dismissCatalogGapAction;
 }) {
@@ -385,6 +421,7 @@ export function InventoryBrowser({
               </Th>
               <Th>{status === "backorder" ? "현재고 (부족)" : "가용 재고"}</Th>
               <Th>입고 예정</Th>
+              {status === "backorder" && <Th>백오더 대상 (먼저 주문한 순)</Th>}
               <Th>상태</Th>
               <Th></Th>
             </Tr>
@@ -394,8 +431,16 @@ export function InventoryBrowser({
               <Tr key={r.product_id}>
                 <Td>
                   {r.image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.image_url} alt={r.name} loading="lazy" className="h-10 w-10 rounded object-cover" />
+                    <ImageZoom
+                      src={r.image_url}
+                      alt={r.name}
+                      className="h-10 w-10 rounded object-cover"
+                      fallback={
+                        <div className="flex h-10 w-10 items-center justify-center rounded bg-slate-100 text-[10px] text-slate-400">
+                          없음
+                        </div>
+                      }
+                    />
                   ) : (
                     <div className="flex h-10 w-10 items-center justify-center rounded bg-slate-100 text-[10px] text-slate-400">
                       없음
@@ -428,6 +473,11 @@ export function InventoryBrowser({
                   )}
                 </Td>
                 <Td>{r.incoming_qty > 0 ? `${r.incoming_qty}개 (입고예정일 ${r.eta ?? "—"})` : "—"}</Td>
+                {status === "backorder" && (
+                  <Td className="text-xs">
+                    <BackorderTargets alloc={backorderAlloc?.[r.product_id]} shortage={-r.current_stock} />
+                  </Td>
+                )}
                 <Td>
                   {r.discontinued ? (
                     <Badge tone="slate">단종</Badge>
