@@ -52,7 +52,9 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/events", label: "이벤트" },
       { href: "/support", label: "협찬·지원" },
+      { href: "/paddle-history", label: "패들 지급 이력" },
       { href: "/facilities", label: "시설" },
+      { href: "/renewals", label: "재계약 관리" },
       { href: "/partner-applications", label: "파트너 신청", countKey: "partnerApplications" },
       { href: "/ambassadors", label: "앰버서더" },
       { href: "/marketing", label: "마케팅", phase2: true },

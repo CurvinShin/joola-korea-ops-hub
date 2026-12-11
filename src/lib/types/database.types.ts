@@ -414,6 +414,9 @@ export interface PartnerApplication {
   decided_by: string | null;
   decided_at: string | null;
   facility_id: string | null;
+  // 0097: 신규 신청('new')과 재계약 신청('renewal')을 구분한다. 재계약은 renewal_year(예: 2027)가 채워진다.
+  application_type: "new" | "renewal";
+  renewal_year: number | null;
   consent_at: string;
   pii_purged_at: string | null;
   created_at: string;

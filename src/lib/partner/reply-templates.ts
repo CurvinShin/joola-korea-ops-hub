@@ -3,6 +3,8 @@
 
 export const PARTNER_APPLY_BASE_URL = "https://joola-korea-ops-hub.vercel.app/partner-apply";
 
+export const PARTNER_RENEW_BASE_URL = "https://joola-korea-ops-hub.vercel.app/partner-renew";
+
 export const LINK_PLACEHOLDER = "{LINK}";
 
 export interface PartnerReplyTemplate {
@@ -42,6 +44,12 @@ export const PARTNER_REPLY_TEMPLATES: PartnerReplyTemplate[] = [
 export function buildApplyLink(token: string | undefined | null): string | null {
   const t = token?.trim();
   return t ? `${PARTNER_APPLY_BASE_URL}/${t}` : null;
+}
+
+// 재계약 신청 링크. 재계약 전용 코드(PARTNER_RENEW_INVITE_TOKEN)가 있으면 그것을, 없으면 신규 신청과 같은 코드를 쓴다.
+export function buildRenewLink(token: string | undefined | null, fallbackToken?: string | null): string | null {
+  const t = (token?.trim() || fallbackToken?.trim() || "").trim();
+  return t ? `${PARTNER_RENEW_BASE_URL}/${t}` : null;
 }
 
 export function fillReplyTemplate(body: string, link: string | null): string {

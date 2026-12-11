@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { hashIp, hashStatusToken, newStatusToken } from "@/lib/partner/crypto";
 import { hashContract } from "@/lib/partner/contract-service";
+import { syncRenewalOnSign } from "@/lib/partner/renewal-sync";
 import type { RenderedContract } from "@/lib/partner/contract-template";
 
 // 브랜드 파트너(신청자) 전자서명. 로그인이 없으므로 상태 확인 토큰(해시 비교)이 곧 인증이다.
@@ -98,6 +99,9 @@ export async function signContractAsPartner(_prev: SignResult | null, formData: 
     .eq("status", "pending_partner");
   if (error) return { ok: false, error: "서명을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
 
+  // 재계약 신청서라면 '재계약 관리' 표를 '계약서 제출' 단계로 올린다(아니면 아무 일도 하지 않는다).
+  await syncRenewalOnSign(app.id, "contract_submitted");
+  revalidatePath("/renewals");
   revalidatePath(`/partner-applications/${app.id}`);
   revalidatePath(`/partner-status/${parsed.data.token}`);
   return { ok: true };
@@ -170,6 +174,7 @@ export async function signContractAsJoola(_prev: SignResult | null, formData: Fo
   }
 
   const now = new Date().toISOString();
+  const effectiveDate = seoulToday();
   const { data: updated, error } = await admin
     .from("partner_contracts")
     .update({
@@ -180,7 +185,7 @@ export async function signContractAsJoola(_prev: SignResult | null, formData: Fo
       joola_seal_png: parsed.data.seal_png ? parsed.data.seal_png : null,
       joola_ip_hash: hashIp(clientIp()),
       joola_user_agent: (headers().get("user-agent") ?? "").slice(0, 300),
-      effective_date: seoulToday(),
+      effective_date: effectiveDate,
       updated_at: now,
     })
     .eq("id", contract.id)
@@ -207,6 +212,9 @@ export async function signContractAsJoola(_prev: SignResult | null, formData: Fo
     revalidatePath(`/facilities/${linked.facility_id}`);
   }
 
+  // 재계약 신청서라면 '완료'로 올리고 새 계약일·등급을 시설 정보에 반영한다(아니면 아무 일도 하지 않는다).
+  await syncRenewalOnSign(contract.application_id, "completed", effectiveDate);
+  revalidatePath("/renewals");
   revalidatePath(`/partner-applications/${contract.application_id}`);
   revalidatePath(`/contract-sign/${parsed.data.token}`);
   return { ok: true };

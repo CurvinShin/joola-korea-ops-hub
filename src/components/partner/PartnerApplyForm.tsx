@@ -25,7 +25,7 @@ const FILE_FIELDS: { name: string; kind: PartnerApplicationAttachment["kind"]; l
 ];
 
 // 필수 항목 표시(빨간 별)
-function Req() {
+export function Req() {
   return (
     <span className="ml-0.5 text-red-500" aria-hidden="true">
       *
@@ -33,7 +33,7 @@ function Req() {
   );
 }
 
-function Check({ name, label, required }: { name: string; label: string; required?: boolean }) {
+export function Check({ name, label, required }: { name: string; label: string; required?: boolean }) {
   return (
     <label className="flex items-start gap-2 text-sm text-slate-700">
       <input
@@ -50,7 +50,7 @@ function Check({ name, label, required }: { name: string; label: string; require
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
       <legend className="px-1 text-sm font-semibold text-slate-900">{title}</legend>
@@ -59,7 +59,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function readTierInput(form: HTMLFormElement): TierInput | null {
+export function readTierInput(form: HTMLFormElement): TierInput | null {
   const fd = new FormData(form);
   const region = fd.get("region") as KrRegion | "" | null;
   const sales = fd.get("sales_capability") as SalesCapability | null;
@@ -96,7 +96,7 @@ function readTierInput(form: HTMLFormElement): TierInput | null {
   };
 }
 
-function TierPreview({ input }: { input: TierInput | null }) {
+export function TierPreview({ input }: { input: TierInput | null }) {
   if (!input) {
     return <p className="text-sm text-slate-500">지역과 제품 판매 가능 여부를 선택하면 예상 티어가 표시됩니다.</p>;
   }

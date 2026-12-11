@@ -10,6 +10,11 @@ import {
   setPartnerBusinessNumber,
   addPartnerAttachment,
 } from "@/lib/actions/partner-applications";
+import {
+  approveRenewalApplication,
+  regenerateRenewalContract,
+  undoRenewalApproval,
+} from "@/lib/actions/partner-renewals";
 import { decryptSecret } from "@/lib/partner/crypto";
 import { contractStatusLabel, type PartnerContractStatus } from "@/lib/partner/contract-template";
 import { additionalNetsNeeded, freeProNets, netTotal, won, type PartnerOnboardingFields } from "@/lib/partner/onboarding";
@@ -157,6 +162,32 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
     facilityEnded = fac?.partnership_status === "ended";
     facilityInDiscussion = fac?.partnership_status === "in_discussion";
   }
+  const isRenewal = app.application_type === "renewal";
+  const approveRenewalWithId = approveRenewalApplication.bind(null, app.id);
+  const undoRenewalWithId = undoRenewalApproval.bind(null, app.id);
+  const regenerateRenewalWithId = regenerateRenewalContract.bind(null, app.id);
+  const renewalPlanNow =
+    typeof (app.answers as Record<string, unknown> | null)?.renewal_paddle_plan === "string"
+      ? String((app.answers as Record<string, unknown>).renewal_paddle_plan)
+      : "";
+  // 재계약 승인: 신청서를 연결할 기존 시설 후보(종료된 시설 제외). 이름이 같은 시설은 미리 선택해 둔다.
+  type FacilityOption = { id: string; name: string; tier: FacilityTier | null };
+  let renewalFacilities: FacilityOption[] = [];
+  let linkedFacilityName: string | null = null;
+  if (isRenewal && status === "pending") {
+    const { data: facs } = await supabase
+      .from("facilities")
+      .select("id, name, tier")
+      .neq("partnership_status", "ended")
+      .order("name");
+    renewalFacilities = (facs ?? []) as FacilityOption[];
+  }
+  if (isRenewal && status === "approved" && app.facility_id) {
+    const { data: fac } = await supabase.from("facilities").select("name").eq("id", app.facility_id).maybeSingle();
+    linkedFacilityName = fac?.name ?? null;
+  }
+  const normName = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+  const matchedFacilityId = renewalFacilities.find((f) => normName(f.name) === normName(app.facility_name))?.id ?? "";
   const setBusinessNumberWithId = setPartnerBusinessNumber.bind(null, app.id);
   const addAttachmentWithId = addPartnerAttachment.bind(null, app.id);
   const defaultTier: FacilityTier = app.expected_tier ?? "champion";
@@ -170,6 +201,7 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
         <div className="flex items-center gap-2">
           <h1 className="text-xl font-semibold text-slate-900">{app.facility_name}</h1>
           <Badge tone={statusTone[status]}>{partnerApplicationStatusLabel[status]}</Badge>
+          {isRenewal && <Badge tone="blue">재계약 {app.renewal_year ?? ""}</Badge>}
           {contract && (
             <Badge tone={contract.status === "signed" ? "green" : "amber"}>계약 {contractStatusLabel[contract.status]}</Badge>
           )}
@@ -319,7 +351,62 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
             </CardContent>
           </Card>
 
-          {status === "approved" && app.final_tier && (
+          {isRenewal && status === "approved" && app.final_tier && (
+            <Card>
+              <CardHeader>
+                <CardTitle>재계약서 진행</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <InfoRow label="재계약 시설" value={linkedFacilityName ?? "—"} />
+                <InfoRow label="최종 등급" value={facilityTierLabel[app.final_tier]} />
+                <InfoRow label="후원 패들(계약서 기재)" value={renewalPlanNow || "미기재(추후 안내 문구로 들어감)"} />
+                <InfoRow label="재계약서" value={contract ? contractStatusLabel[contract.status] : "아직 생성 전"} />
+                {contract?.partner_signed_at && (
+                  <InfoRow
+                    label="신청자 서명"
+                    value={`${contract.partner_signer_name ?? ""} · ${new Date(contract.partner_signed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`}
+                  />
+                )}
+                {contract?.status === "pending_joola" && <JoolaSignLinkButton applicationId={app.id} />}
+                {contract?.status === "signed" && (
+                  <a
+                    href={`/api/partner-contracts/${app.id}/pdf`}
+                    className="block rounded-lg bg-brand-600 px-4 py-2 text-center text-sm font-medium text-white hover:bg-brand-700"
+                  >
+                    서명된 계약서 PDF 내려받기
+                  </a>
+                )}
+                {contract?.joola_signed_at && (
+                  <InfoRow label="JOOLA 서명" value={new Date(contract.joola_signed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} />
+                )}
+                {contract?.status === "signed" && (
+                  <p className="text-xs text-slate-400">
+                    서명이 끝나 시설의 등급·계약일이 새 계약으로 바뀌었고, 재계약 관리 표가 ‘완료’로 올라갔습니다.
+                  </p>
+                )}
+                {(!contract || contract.status === "pending_partner") && !app.pii_purged_at && (
+                  <form action={regenerateRenewalWithId} className="space-y-2 border-t border-slate-100 pt-3">
+                    <Label htmlFor="renewal_paddle_plan_edit">후원 패들 (재계약서 제3조에 들어갑니다)</Label>
+                    <Input
+                      id="renewal_paddle_plan_edit"
+                      name="renewal_paddle_plan"
+                      defaultValue={renewalPlanNow}
+                      maxLength={300}
+                      placeholder="예: 6종 12개 (JOOLA가 지정한 모델)"
+                    />
+                    <p className="text-xs text-slate-400">
+                      신청자가 서명하기 전에만 고칠 수 있습니다. 저장하면 재계약서가 새 내용으로 다시 만들어집니다.
+                    </p>
+                    <Button type="submit" variant="secondary" className="w-full">
+                      {contract ? "저장하고 계약서 다시 만들기" : "계약서 만들기"}
+                    </Button>
+                  </form>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {!isRenewal && status === "approved" && app.final_tier && (
             <Card>
               <CardHeader>
                 <CardTitle>승인 후 진행 (브랜딩·네트)</CardTitle>
@@ -391,6 +478,76 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
                   </CardContent>
                 </Card>
               )}
+              {isRenewal ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>재계약 승인</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <form action={approveRenewalWithId} className="space-y-3">
+                      <div>
+                        <Label htmlFor="renewal_facility_id">재계약할 시설 (기존 시설에 연결합니다)</Label>
+                        <Select id="renewal_facility_id" name="facility_id" defaultValue={matchedFacilityId} required>
+                          <option value="" disabled>
+                            시설을 선택해주세요
+                          </option>
+                          {renewalFacilities.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name} ({f.tier ? facilityTierLabel[f.tier] : "등급 미지정"})
+                            </option>
+                          ))}
+                        </Select>
+                        <p className="mt-1 text-xs text-slate-400">
+                          신청서의 시설명과 같은 시설이 있으면 미리 선택됩니다. 다른 시설을 고르면 그 시설의 재계약으로 처리됩니다.
+                        </p>
+                      </div>
+                      <div>
+                        <Label htmlFor="renewal_final_tier">최종 코트 등급</Label>
+                        <Select id="renewal_final_tier" name="final_tier" defaultValue={defaultTier}>
+                          <option value="pro">Pro Court</option>
+                          <option value="edge">Edge Court</option>
+                          <option value="champion">Champion Court</option>
+                        </Select>
+                        <p className="mt-1 text-xs text-slate-400">
+                          시설 정보의 등급은 승인할 때가 아니라 재계약서 서명이 끝났을 때 이 등급으로 바뀝니다.
+                        </p>
+                      </div>
+                      <label className="flex items-start gap-2 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          name="prior_partner_verified"
+                          defaultChecked={false}
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                        />
+                        <span>기존 파트너 시설에 문제가 없었던 이력을 확인했습니다(+{bonusPoints}점)</span>
+                      </label>
+                      <p className="text-xs text-slate-400">
+                        체크하면 +{bonusPoints}점을 반영한 점수로 위 최종 등급을 직접 골라 주세요. 등급은 자동으로 바뀌지 않습니다.
+                      </p>
+                      <div>
+                        <Label htmlFor="renewal_paddle_plan">후원 패들 (선택, 재계약서 제3조에 들어갑니다)</Label>
+                        <Input
+                          id="renewal_paddle_plan"
+                          name="renewal_paddle_plan"
+                          maxLength={300}
+                          placeholder="예: 6종 12개 (JOOLA가 지정한 모델)"
+                        />
+                        <p className="mt-1 text-xs text-slate-400">비워 두면 ‘계약일 이후 이메일 등으로 알려 드립니다’ 문구가 들어갑니다. 서명 전에는 언제든 고칠 수 있습니다.</p>
+                      </div>
+                      <div>
+                        <Label htmlFor="renewal_approve_message">신청자에게 보일 메시지 (선택)</Label>
+                        <Textarea id="renewal_approve_message" name="decision_message" rows={3} />
+                      </div>
+                      <ConfirmButton
+                        className="w-full"
+                        message="이 재계약 신청서를 승인하고 재계약서를 만듭니다. 신청자가 결과 확인 링크에서 바로 서명할 수 있게 됩니다. 계속할까요? (서명 전에는 '승인 취소'로 되돌릴 수 있습니다)"
+                      >
+                        재계약 승인하고 계약서 만들기
+                      </ConfirmButton>
+                    </form>
+                  </CardContent>
+                </Card>
+              ) : (
               <Card>
                 <CardHeader>
                   <CardTitle>승인</CardTitle>
@@ -436,6 +593,7 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
                   </form>
                 </CardContent>
               </Card>
+              )}
 
               <Card>
                 <CardHeader>
@@ -480,7 +638,30 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
               </CardContent>
             </Card>
           )}
-          {status === "approved" && !app.pii_purged_at && facilityInDiscussion && (
+          {isRenewal && status === "approved" && !app.pii_purged_at && !contract?.partner_signed_at && (
+            <Card>
+              <CardHeader>
+                <CardTitle>승인 취소</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form action={undoRenewalWithId} className="space-y-3">
+                  <p className="text-xs text-slate-500">
+                    실수로 승인했을 때 되돌립니다. 서명 전의 재계약서를 지우고, 재계약 관리 표의 상태를 승인 전으로 돌리고,
+                    신청서를 다시 “검토 중”으로 돌립니다. 시설 정보는 바뀌지 않았으므로 그대로입니다. 신청자가 서명한 뒤에는
+                    취소할 수 없습니다.
+                  </p>
+                  <ConfirmButton
+                    variant="secondary"
+                    className="w-full"
+                    message="재계약 승인을 취소합니다. 재계약서가 삭제되고 신청서가 다시 검토 중으로 돌아갑니다. 계속할까요?"
+                  >
+                    승인 취소
+                  </ConfirmButton>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+          {!isRenewal && status === "approved" && !app.pii_purged_at && facilityInDiscussion && (
             <Card>
               <CardHeader>
                 <CardTitle>승인 취소</CardTitle>
@@ -511,9 +692,10 @@ export default async function PartnerApplicationDetailPage({ params }: { params:
                 {facilityEnded ? (
                   <form action={purgeWithId} className="space-y-3">
                     <p className="text-xs text-slate-500">
-                      신청서의 주소·사업자등록번호·대표자·연락처·이메일·계좌·SNS 정보와 첨부 파일이 바로 삭제됩니다. 시설 정보에 복사된
-                      대표자·담당자 이름·이메일·전화·인스타그램도 함께 비워집니다. 시설명·지역·주소·코트 수·티어·점수·처리 기록만
-                      남습니다. 되돌릴 수 없습니다.
+                      신청서의 주소·사업자등록번호·대표자·연락처·이메일·계좌·SNS 정보와 첨부 파일이 바로 삭제됩니다. {isRenewal
+                        ? "재계약 신청서는 기존 시설을 그대로 쓰므로 시설 정보는 건드리지 않습니다. "
+                        : "시설 정보에 복사된 대표자·담당자 이름·이메일·전화·인스타그램도 함께 비워집니다. "}
+                      시설명·지역·주소·코트 수·티어·점수·처리 기록만 남습니다. 되돌릴 수 없습니다.
                     </p>
                     <div>
                       <Label htmlFor="confirm_name">확인을 위해 시설명을 그대로 입력하세요</Label>
