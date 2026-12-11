@@ -45,6 +45,18 @@ export default async function FacilityDetailPage({ params }: { params: { id: str
     .order("created_at", { ascending: false });
   const contractFiles = (contractFileRows ?? []) as ContractFileRow[];
 
+  const { data: giftRows } = await supabase
+    .from("paddle_gift_batches")
+    .select("id, shipped_on, total_qty, paddle_gift_items(line_no, product_name, qty)")
+    .eq("facility_id", facility.id)
+    .order("shipped_on", { ascending: false });
+  const giftBatches = (giftRows ?? []) as unknown as {
+    id: string;
+    shipped_on: string;
+    total_qty: number;
+    paddle_gift_items: { line_no: number; product_name: string; qty: number }[];
+  }[];
+
   const keptCount = (await loadContractFileCounts([facility.id])).get(facility.id) ?? 0;
 
   const hubContract = (await loadHubContracts([facility.id])).get(facility.id);
@@ -143,6 +155,34 @@ export default async function FacilityDetailPage({ params }: { params: { id: str
             </CardHeader>
             <CardContent>
               <FacilityContractFiles facilityId={facility.id} files={contractFiles} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>받은 패들 이력</CardTitle>
+              <Link href={`/paddle-history?q=${encodeURIComponent(facility.name)}`} className="text-xs text-brand-700 hover:underline">
+                지급 이력 화면에서 보기 →
+              </Link>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {giftBatches.length === 0 ? (
+                <p className="text-sm text-slate-400">기록된 패들 지급 이력이 없습니다.</p>
+              ) : (
+                giftBatches.map((b) => (
+                  <div key={b.id} className="text-sm">
+                    <p className="font-medium text-slate-800">
+                      {b.shipped_on} · 총 {b.total_qty}개
+                    </p>
+                    <p className="text-slate-600">
+                      {[...(b.paddle_gift_items ?? [])]
+                        .sort((x, y) => x.line_no - y.line_no)
+                        .map((i) => `${i.product_name} ${i.qty}개`)
+                        .join(", ")}
+                    </p>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
 

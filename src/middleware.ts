@@ -45,6 +45,8 @@ export async function middleware(request: NextRequest) {
     // 브랜드 파트너 신청(초대 코드 링크)과 신청자 결과 확인(개별 토큰 링크). 접근 제어는
     // 각 페이지/서버 액션이 PARTNER_APPLY_INVITE_TOKEN·토큰 해시로 직접 한다.
     request.nextUrl.pathname.startsWith("/partner-apply/") ||
+    // 기존 파트너 재계약 신청(같은 방식의 초대 코드 링크).
+    request.nextUrl.pathname.startsWith("/partner-renew/") ||
     request.nextUrl.pathname.startsWith("/partner-status/") ||
     // JOOLA 대표 계약서 서명 링크(토큰 해시로 접근 제어).
     request.nextUrl.pathname.startsWith("/contract-sign/") ||

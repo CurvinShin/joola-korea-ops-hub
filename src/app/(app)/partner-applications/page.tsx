@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const STATUSES: PartnerApplicationStatus[] = ["pending", "approved", "rejected"];
 
-// 로그인 없는 초대 링크(/partner-apply/[invite])로 들어온 브랜드 파트너 신청서 목록.
+// 로그인 없는 초대 링크(/partner-apply/[invite])로 들어온 브랜드 파트너 신청서와, 기존 시설의 재계약 신청서(/partner-renew/[invite]) 목록.
 // 개인정보·계좌가 들어 있어 RLS상 관리자만 행이 보인다.
 export default async function PartnerApplicationsPage({ searchParams }: { searchParams: { status?: string } }) {
   const supabase = createClient();
@@ -23,7 +23,7 @@ export default async function PartnerApplicationsPage({ searchParams }: { search
     : "pending";
   const { data: rows, error } = await supabase
     .from("partner_applications")
-    .select("id, facility_name, region, courts_count, status, expected_score, expected_tier, final_tier, review_reasons, created_at")
+    .select("id, facility_name, region, courts_count, status, expected_score, expected_tier, final_tier, review_reasons, created_at, application_type")
     .eq("status", filter)
     .order("created_at", { ascending: false });
 
@@ -100,6 +100,11 @@ export default async function PartnerApplicationsPage({ searchParams }: { search
                       <Link href={`/partner-applications/${r.id}`} className="font-medium text-brand-700 hover:underline">
                         {r.facility_name}
                       </Link>
+                      {r.application_type === "renewal" && (
+                        <Badge tone="blue" className="ml-2">
+                          재계약
+                        </Badge>
+                      )}
                       {r.review_reasons?.length > 0 && (
                         <Badge tone="red" className="ml-2">
                           검토 필요

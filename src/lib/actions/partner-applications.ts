@@ -8,6 +8,14 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { computePotentialTier, computeTier, type TierInput } from "@/lib/partner/tier";
+import {
+  KR_REGIONS,
+  buildTierInput,
+  clientIp,
+  flag,
+  readAnswers,
+  tooManySubmissions,
+} from "@/lib/partner/application-shared";
 import { normalizeBusinessNumber } from "@/lib/partner/business-number";
 import { validateNetQuantities } from "@/lib/partner/onboarding";
 import { upsertContractForApplication } from "@/lib/partner/contract-service";
@@ -22,39 +30,10 @@ const BUCKET = "partner-applications";
 const MAX_FILES = 6;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
-const SUBMISSIONS_PER_HOUR = 5;
 const ATTACHMENT_KINDS = ["court_photo", "business_license", "sns_capture"] as const;
-
-const KR_REGIONS = [
-  "seoul", "incheon", "gyeonggi", "gangwon", "chungbuk", "chungnam",
-  "daejeon", "sejong", "jeonbuk", "jeonnam", "gwangju", "gyeongbuk",
-  "daegu", "gyeongnam", "busan", "ulsan", "jeju",
-] as const;
 
 // 신청자가 동의한 혜택·의무 안내문의 버전(= 확정일). 나중에 어떤 안내문에 동의했는지 구분하는 용도.
 const BENEFIT_NOTICE_VERSION = "2026-10-21-2";
-
-const ANSWER_KEYS = [
-  "ops_regularLessons", "ops_hostedEvents", "ops_monthlyUsers800", "ops_salesStaff",
-  "access_carOnly", "access_subway10min", "access_bus5min", "access_residential", "access_parking",
-  "coach_dupr4", "coach_nationalPodium", "coach_snsReach", "coach_certifiedOr3Years",
-  "prior_partner_claim",
-] as const;
-
-function clientIp(): string {
-  const h = headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
-}
-
-async function tooManySubmissions(ipHash: string): Promise<boolean> {
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count } = await createAdminClient()
-    .from("partner_applications")
-    .select("id", { count: "exact", head: true })
-    .eq("submitter_ip_hash", ipHash)
-    .gte("created_at", since);
-  return (count ?? 0) >= SUBMISSIONS_PER_HOUR;
-}
 
 // ---------------------------------------------------------------------------
 // 1) 첨부 업로드 링크 발급 — 파일은 서버를 거치지 않고 브라우저가 저장소로 바로 올린다
@@ -160,10 +139,6 @@ export type SubmitResult =
     }
   | { ok: false; error: string };
 
-function flag(formData: FormData, key: string): boolean {
-  return formData.get(key) === "on";
-}
-
 export async function submitPartnerApplication(_prev: SubmitResult | null, formData: FormData): Promise<SubmitResult> {
   const parsed = applicationSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) {
@@ -192,40 +167,8 @@ export async function submitPartnerApplication(_prev: SubmitResult | null, formD
     attachments = att.data;
   }
 
-  const answers = Object.fromEntries(ANSWER_KEYS.map((k) => [k, flag(formData, k)])) as Record<
-    (typeof ANSWER_KEYS)[number],
-    boolean
-  >;
-  const tierInput: TierInput = {
-    region: d.region,
-    courtsCount: d.courts_count,
-    venueSuitable: d.venue_suitable === "on",
-    salesCapability: d.sales_capability,
-    wholesaleVerified: false,
-    proNetInstalled: false,
-    // 자가 응답만으로는 가산하지 않는다. 담당자가 승인할 때 이력을 확인해야 점수에 들어간다.
-    priorPartnerClaimed: answers.prior_partner_claim,
-    priorPartnerVerified: false,
-    ops: {
-      regularLessons: answers.ops_regularLessons,
-      hostedEvents: answers.ops_hostedEvents,
-      monthlyUsers800: answers.ops_monthlyUsers800,
-      salesStaff: answers.ops_salesStaff,
-    },
-    access: {
-      carOnly: answers.access_carOnly,
-      subway10min: answers.access_subway10min,
-      bus5min: answers.access_bus5min,
-      residential: answers.access_residential,
-      parking: answers.access_parking,
-    },
-    coach: {
-      dupr4: answers.coach_dupr4,
-      nationalPodium: answers.coach_nationalPodium,
-      snsReach: answers.coach_snsReach,
-      certifiedOr3Years: answers.coach_certifiedOr3Years,
-    },
-  };
+  const answers = readAnswers(formData);
+  const tierInput: TierInput = buildTierInput(d, answers);
   const result = computeTier(tierInput);
   const potential = computePotentialTier(tierInput);
 
@@ -298,6 +241,8 @@ export async function approvePartnerApplication(id: string, formData: FormData) 
     .eq("status", "pending")
     .maybeSingle();
   if (!app) throw new Error("검토 중인 신청서를 찾을 수 없습니다.");
+  // 재계약 신청서는 새 시설을 만들지 않고 기존 시설에 연결해야 하므로 여기서 처리하지 않는다.
+  if (app.application_type === "renewal") throw new Error("재계약 신청서는 '재계약 승인' 화면에서 처리해 주세요.");
   // 사업자등록번호는 신청 때 비워 둘 수 있지만 승인 전에는 필수다(가이드라인 부록).
   if (!app.business_number) throw new Error("사업자등록번호를 받은 뒤에 승인할 수 있습니다.");
 
@@ -487,7 +432,7 @@ export async function purgeApprovedPartnerData(id: string, formData: FormData) {
 
   const { data: app } = await supabase
     .from("partner_applications")
-    .select("id, facility_name, facility_id, attachments, pii_purged_at")
+    .select("id, facility_name, facility_id, attachments, pii_purged_at, application_type")
     .eq("id", id)
     .eq("status", "approved")
     .maybeSingle();
@@ -507,17 +452,20 @@ export async function purgeApprovedPartnerData(id: string, formData: FormData) {
   }
 
   // 시설 정보 쪽을 먼저 비운다. 여기서 실패하면 신청서는 그대로라서 다시 시도할 수 있다.
-  const { error: facilityError } = await supabase
-    .from("facilities")
-    .update({
-      representative_name: null,
-      contact_name: null,
-      contact_email: null,
-      contact_phone: null,
-      instagram_handle: null,
-    })
-    .eq("id", app.facility_id);
-  if (facilityError) throw new Error(facilityError.message);
+  // 재계약 신청서는 시설을 새로 만든 것이 아니라서 시설 정보는 건드리지 않는다(최초 신청서를 삭제할 때 비운다).
+  if (app.application_type !== "renewal") {
+    const { error: facilityError } = await supabase
+      .from("facilities")
+      .update({
+        representative_name: null,
+        contact_name: null,
+        contact_email: null,
+        contact_phone: null,
+        instagram_handle: null,
+      })
+      .eq("id", app.facility_id);
+    if (facilityError) throw new Error(facilityError.message);
+  }
 
   const now = new Date().toISOString();
   const { error } = await supabase
@@ -560,11 +508,12 @@ export async function undoPartnerApproval(id: string) {
   const supabase = createClient();
   const { data: app } = await supabase
     .from("partner_applications")
-    .select("id, answers, facility_id, pii_purged_at")
+    .select("id, answers, facility_id, pii_purged_at, application_type")
     .eq("id", id)
     .eq("status", "approved")
     .maybeSingle();
   if (!app) throw new Error("승인된 신청서를 찾을 수 없습니다.");
+  if (app.application_type === "renewal") throw new Error("재계약 신청서는 '재계약 승인 취소'로 되돌려 주세요.");
   if (app.pii_purged_at) throw new Error("개인정보가 이미 삭제되어 승인을 취소할 수 없습니다.");
 
   // 신청자가 계약서에 서명했다면 승인을 취소할 수 없다. 서명 전의 계약서는 함께 지운다.
@@ -643,10 +592,10 @@ export async function submitNetInquiry(_prev: NetInquiryResult | null, formData:
   const admin = createAdminClient();
   const { data: app } = await admin
     .from("partner_applications")
-    .select("id, status, final_tier, courts_count, pii_purged_at")
+    .select("id, status, final_tier, courts_count, pii_purged_at, application_type")
     .eq("status_token_hash", hashStatusToken(parsed.data.token))
     .maybeSingle();
-  if (!app || app.status !== "approved" || !app.final_tier || app.pii_purged_at) {
+  if (!app || app.status !== "approved" || !app.final_tier || app.pii_purged_at || app.application_type === "renewal") {
     return { ok: false, error: "승인된 신청서를 찾을 수 없습니다." };
   }
 

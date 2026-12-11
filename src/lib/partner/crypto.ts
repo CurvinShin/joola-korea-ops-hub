@@ -50,3 +50,13 @@ export function isValidInviteToken(candidate: string): boolean {
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+// 재계약 신청 링크용. 별도 코드(PARTNER_RENEW_INVITE_TOKEN)를 정해 두면 그 값을, 없으면 신규 신청과 같은
+// 코드(PARTNER_APPLY_INVITE_TOKEN)를 쓴다. 재계약 링크만 따로 바꾸고 싶을 때 별도 코드를 설정한다.
+export function isValidRenewInviteToken(candidate: string): boolean {
+  const expected = process.env.PARTNER_RENEW_INVITE_TOKEN || process.env.PARTNER_APPLY_INVITE_TOKEN;
+  if (!expected) return false;
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

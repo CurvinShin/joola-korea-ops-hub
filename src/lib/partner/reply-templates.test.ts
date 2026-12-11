@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   PARTNER_APPLY_BASE_URL,
   PARTNER_REPLY_TEMPLATES,
+  PARTNER_RENEW_BASE_URL,
   buildApplyLink,
+  buildRenewLink,
   fillReplyTemplate,
 } from "./reply-templates";
 
@@ -48,5 +50,18 @@ describe("PARTNER_REPLY_TEMPLATES", () => {
   it("key가 중복되지 않는다", () => {
     const keys = PARTNER_REPLY_TEMPLATES.map((t) => t.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("buildRenewLink", () => {
+  it("재계약 전용 코드가 있으면 그것을, 없으면 신규 신청 코드를 쓴다", () => {
+    expect(buildRenewLink("renew1", "apply1")).toBe(`${PARTNER_RENEW_BASE_URL}/renew1`);
+    expect(buildRenewLink("", "apply1")).toBe(`${PARTNER_RENEW_BASE_URL}/apply1`);
+    expect(buildRenewLink(undefined, "  apply1 ")).toBe(`${PARTNER_RENEW_BASE_URL}/apply1`);
+  });
+
+  it("코드가 하나도 없으면 null", () => {
+    expect(buildRenewLink(undefined, undefined)).toBeNull();
+    expect(buildRenewLink("  ", "")).toBeNull();
   });
 });
