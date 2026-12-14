@@ -2,6 +2,8 @@
 // 내용을 고치면 lib/actions/partner-renewals.ts의 RENEWAL_NOTICE_VERSION(확정일)도 같이 올린다.
 // 재계약서 문구(lib/partner/contract-template-renewal.ts)와 서로 맞아야 한다.
 
+import { RENEWAL_DEMO_PADDLES, renewalPaddleMixText, renewalPaddleTotal } from "@/lib/partner/renewal-sponsorship";
+
 type Block = { title: string; items: string[] };
 
 const BLOCKS: Block[] = [
@@ -15,8 +17,12 @@ const BLOCKS: Block[] = [
   {
     title: "2. 후원 방식이 달라집니다",
     items: [
-      "크레딧을 지급하던 방식에서, 코트 등급에 따라 데모 패들을 차등 후원하는 방식으로 바뀝니다.",
-      "후원하는 패들의 종류와 수량은 JOOLA가 지정합니다. JOOLA의 모든 신제품이 후원 대상은 아니며, 후원 패들은 이용자 시타(체험)용으로 사용합니다.",
+      "크레딧을 지급하던 방식에서, 코트 등급에 따라 패들을 차등 후원하는 방식으로 바뀝니다.",
+      `Pro Court: 시타(데모)용 ${RENEWAL_DEMO_PADDLES.pro.demo}개 + 디스플레이용 ${RENEWAL_DEMO_PADDLES.pro.display}개, 총 ${renewalPaddleTotal("pro")}개`,
+      `Edge Court: 시타(데모)용 ${RENEWAL_DEMO_PADDLES.edge.demo}개 + 디스플레이용 ${RENEWAL_DEMO_PADDLES.edge.display}개, 총 ${renewalPaddleTotal("edge")}개`,
+      `Champion Court: 시타(데모)용 ${RENEWAL_DEMO_PADDLES.champion.demo}개 + 디스플레이용 ${RENEWAL_DEMO_PADDLES.champion.display}개, 총 ${renewalPaddleTotal("champion")}개`,
+      `패들의 종류(모델)는 JOOLA가 지정하며, ${renewalPaddleMixText()}의 비율을 기준으로 합니다. JOOLA의 모든 신제품이 후원 대상은 아닙니다.`,
+      "시타용 패들은 이용자 시타(체험)에, 디스플레이용 패들은 시설 안 진열에 사용하며, 후원 패들은 판매하지 않습니다.",
     ],
   },
   {
@@ -27,9 +33,8 @@ const BLOCKS: Block[] = [
     ],
   },
   {
-    title: "4. 기존 파트너 시설의 조건",
+    title: "4. 이미 계약하신 시설의 조건",
     items: [
-      "같은 등급이라면 처음 계약하는 시설보다 더 많은 수량의 데모 패들을 후원합니다.",
       "이미 지급받으신 기본 지급품(공, 볼캐디, 배리어 등)에 더해 기본 지급품을 추가로 지급하지는 않습니다.",
     ],
   },
