@@ -1,4 +1,5 @@
 import type { FacilityTier } from "@/lib/types/database.types";
+import { renewalPaddleMixText, renewalPaddleQuantityText } from "./renewal-sponsorship";
 import { PRONET_PRICE, SYMMETRY_NET_PRICE, won } from "./onboarding";
 import {
   JOOLA_COMPANY,
@@ -13,7 +14,7 @@ import {
 // 이 문구는 법무 검토 전 초안이다. 바꾸면 RENEWAL_CONTRACT_TEMPLATE_VERSION을 올려야 한다
 // (이미 서명된 계약서에는 영향이 없다: 계약서는 만들어질 때의 문구를 그대로 DB에 저장한다).
 
-export const RENEWAL_CONTRACT_TEMPLATE_VERSION = "2027-renewal-1";
+export const RENEWAL_CONTRACT_TEMPLATE_VERSION = "2027-renewal-2";
 
 export interface RenewalContractInput {
   facilityName: string;
@@ -22,7 +23,7 @@ export interface RenewalContractInput {
   representativeName: string;
   tier: FacilityTier;
   courts: number;
-  // 담당자가 승인할 때 적는 이번 후원 패들(예: "8종 20개"). 비어 있으면 '추후 안내' 문구가 들어간다.
+  // 담당자가 승인할 때 적는 이번 후원 패들의 구체적인 모델(선택). 비어 있으면 '추후 안내' 문구가 들어간다.
   paddlePlan: string | null;
 }
 
@@ -83,7 +84,7 @@ export function renderRenewalContract(input: RenewalContractInput): RenderedCont
     {
       title: "제1조 (목적과 계약 기간)",
       clauses: [
-        { text: `본 계약은 브랜드 파트너십의 재계약으로, JOOLA가 브랜드 파트너에게 ${tierName} 등급에 따른 지원을 제공하고, 브랜드 파트너가 시설에서 JOOLA 브랜드를 노출·홍보하는 조건을 정합니다.` },
+        { text: `본 계약은 2027년부터 적용되는 새로운 조건의 브랜드 파트너십 재계약으로, JOOLA가 브랜드 파트너에게 ${tierName} 등급에 따른 지원을 제공하고, 브랜드 파트너가 시설에서 JOOLA 브랜드를 노출·홍보하는 조건을 정합니다.` },
         { text: "계약 기간은 양 당사자가 모두 서명한 날(이하 \"계약일\")부터 1년입니다." },
         { text: "브랜드 파트너가 JOOLA와 이전에 체결한 브랜드 파트너십 계약의 지원 조건은 계약일부터 본 계약의 조건으로 대체됩니다. 다만 이미 지급받은 지급품에는 영향이 없습니다." },
         { text: "브랜드 파트너는 계약 기간 동안 해당 시설을 운영합니다." },
@@ -94,14 +95,15 @@ export function renderRenewalContract(input: RenewalContractInput): RenderedCont
       title: "제3조 (JOOLA의 지원)",
       clauses: [
         { text: `본 계약의 등급은 브랜드 파트너가 재계약 신청서에 답변한 내용을 JOOLA가 확인하여 정한 ${tierName}이며, 시설의 코트 수는 ${courts}면입니다.` },
-        { text: "데모 패들 후원: JOOLA는 등급에 따라 시설의 시타(체험)용 데모 패들을 후원합니다. 후원할 패들의 종류(모델)와 수량은 JOOLA가 지정하며, JOOLA의 모든 신제품이 후원 대상은 아닙니다. 수량은 같은 등급으로 처음 계약하는 시설보다 많게 정합니다." },
+        { text: `패들 후원: JOOLA는 등급에 따라 다음 수량의 패들을 후원합니다. ${tierName}: ${renewalPaddleQuantityText(tier)}.` },
+        { text: `후원 패들의 종류(모델)는 JOOLA가 지정하며, ${renewalPaddleMixText()}의 비율을 기준으로 합니다. 수량이 나누어떨어지지 않으면 JOOLA가 이 비율에 가깝게 조정합니다. JOOLA의 모든 신제품이 후원 대상은 아닙니다.` },
         {
           text: paddlePlan
-            ? `이번 재계약에서 JOOLA가 지정한 후원 패들은 다음과 같습니다: ${paddlePlan}`
-            : "이번 재계약에서 후원할 패들의 종류와 수량은 JOOLA가 지정하여 계약일 이후 이메일 등으로 알려 드립니다.",
+            ? `이번 재계약에서 JOOLA가 지정한 후원 패들의 구체적인 모델은 다음과 같습니다: ${paddlePlan}`
+            : "구체적인 모델은 JOOLA가 재고 상황에 맞추어 지정하여 계약일 이후 이메일 등으로 알려 드립니다.",
         },
-        { text: "후원 패들은 이용자 시타(체험)용으로 사용하며, 판매하지 않습니다." },
-        { text: "본 계약의 후원은 크레딧(금액) 지급이 아니라 등급에 따른 데모 패들 후원 방식입니다." },
+        { text: "시타(데모)용 패들은 이용자 시타(체험)에, 디스플레이용 패들은 시설 안 진열에 사용하며, 후원 패들은 판매하지 않습니다." },
+        { text: "본 계약의 후원은 크레딧(금액) 지급이 아니라 등급에 따른 패들 후원 방식입니다." },
         { text: "재계약에는 기본 지급품(공, 볼캐디, 배리어 등)의 추가 지급이 포함되지 않습니다. 이미 지급받은 지급품의 소유권은 브랜드 파트너에게 있습니다." },
         { text: "지급품의 분실·파손에 대한 추가 지급, 보증, 교환은 하지 않습니다. 더 필요한 패들은 구매하셔야 합니다." },
       ],

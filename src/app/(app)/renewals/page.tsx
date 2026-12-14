@@ -93,7 +93,7 @@ export default async function RenewalsPage({
         <div>
           <h1 className="text-xl font-semibold text-slate-900">{year}년 브랜드 파트너 재계약</h1>
           <p className="text-sm text-slate-500">
-            계약은 서명일부터 1년이고 자동 갱신되지 않습니다. 만료 30일 전까지 신청을 받습니다. 안내를 보냈는지, 신청과 계약서가 들어왔는지를 여기서 관리합니다.
+            2027년부터 새 조건으로 계약을 진행합니다(서명일부터 1년, 자동 갱신 없음). 안내를 보냈는지, 신청과 계약서가 들어왔는지를 여기서 관리합니다.
           </p>
         </div>
       </div>
@@ -336,7 +336,6 @@ export default async function RenewalsPage({
                 (() => {
                   const body = personalizeMessage(email.body, sendTarget.name, {
                     "{재계약 신청 링크}": renewLink,
-                    "{기존 계약 만료일}": sendTarget.expiry,
                   });
                   const left = unfilledPlaceholders(body);
                   return (

@@ -27,18 +27,28 @@ describe("renderRenewalContract", () => {
     expect(text).toContain("123-45-67890");
   });
 
-  it("후원 패들을 적으면 그대로 들어가고, 비우면 추후 안내 문구가 들어간다", () => {
-    const withPlan = contractPlainText(renderRenewalContract({ ...base, tier: "edge", paddlePlan: "6종 12개" }));
-    expect(withPlan).toContain("6종 12개");
+  it("후원 패들의 구체적인 모델을 적으면 그대로 들어가고, 비우면 추후 안내 문구가 들어간다", () => {
+    const withPlan = contractPlainText(renderRenewalContract({ ...base, tier: "edge", paddlePlan: "OO 모델 위주" }));
+    expect(withPlan).toContain("OO 모델 위주");
     const without = contractPlainText(renderRenewalContract({ ...base, tier: "edge" }));
     expect(without).toContain("계약일 이후 이메일 등으로 알려 드립니다");
   });
 
-  it("크레딧 대신 데모 패들 후원, 기본 지급품 추가 없음 문구가 있다", () => {
+  it("등급별 후원 수량이 계약서에 명확히 적힌다", () => {
+    const pro = contractPlainText(renderRenewalContract({ ...base, tier: "pro" }));
+    expect(pro).toContain("시타(데모)용 10개, 디스플레이용 10개, 합계 20개");
+    const edge = contractPlainText(renderRenewalContract({ ...base, tier: "edge" }));
+    expect(edge).toContain("시타(데모)용 6개, 디스플레이용 6개, 합계 12개");
+    const champion = contractPlainText(renderRenewalContract({ ...base, tier: "champion" }));
+    expect(champion).toContain("시타(데모)용 4개, 디스플레이용 4개, 합계 8개");
+  });
+
+  it("패들 구성 비율과 크레딧 폐지, 기본 지급품 추가 없음 문구가 있다", () => {
     const text = contractPlainText(renderRenewalContract({ ...base, tier: "champion" }));
+    expect(text).toContain("프로급 패들 30%, 엣지급 패들 40%, 챔피언급 패들 30%");
     expect(text).toContain("크레딧(금액) 지급이 아니라");
     expect(text).toContain("기본 지급품(공, 볼캐디, 배리어 등)의 추가 지급이 포함되지 않습니다");
-    expect(text).toContain("처음 계약하는 시설보다 많게");
+    expect(text).not.toContain("처음 계약하는 시설보다");
   });
 
   it("없어진 조항을 가리키는 문장이 남지 않는다", () => {
