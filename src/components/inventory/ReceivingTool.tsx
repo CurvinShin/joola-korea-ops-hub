@@ -10,6 +10,7 @@ import {
   isValidEzadminCode,
   parseBarcodeRows,
   parsePackingRows,
+  parseStockFileCodes,
   type BarcodeInfo,
   type PackingLine,
   type Row,
@@ -56,6 +57,8 @@ export function ReceivingTool() {
   const [manual, setManual] = useState<Record<string, string>>({});
   const [barcodes, setBarcodes] = useState<Map<string, BarcodeInfo>>(new Map());
   const [barcodeName, setBarcodeName] = useState("");
+  const [fileCodes, setFileCodes] = useState<Map<string, string>>(new Map());
+  const [stockFileName, setStockFileName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,9 +107,24 @@ export function ReceivingTool() {
     }
   }
 
+  async function onStockFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    try {
+      const map = parseStockFileCodes(await file.text());
+      if (map.size === 0) {
+        throw new Error("현재고조회 파일에서 상품코드를 찾지 못했습니다. 이지어드민 '현재고조회' 엑셀 파일이 맞는지 확인해주세요.");
+      }
+      setFileCodes(map);
+      setStockFileName(`${file.name} (${n(map.size)}개 SKU)`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   const rows = useMemo(
-    () => buildReceivingRows({ lines, hub, manualCodes: manual, excluded }),
-    [lines, hub, manual, excluded]
+    () => buildReceivingRows({ lines, hub, manualCodes: manual, excluded, fileCodes }),
+    [lines, hub, manual, excluded, fileCodes]
   );
 
   const totalQty = lines.reduce((a, l) => a + l.qty, 0);
@@ -183,6 +201,18 @@ export function ReceivingTool() {
               className={FILE_INPUT_CLASS}
             />
             {barcodeName && <p className="mt-1.5 text-xs text-emerald-700">불러옴: {barcodeName}</p>}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700">
+              이지어드민 현재고조회 파일 <span className="font-normal text-slate-400">— 선택: Hub에 코드가 없는 제품의 상품코드를 자동으로 채웁니다</span>
+            </label>
+            <input
+              type="file"
+              accept=".xls,.xlsx,.html"
+              onChange={(e) => onStockFile(e.target.files?.[0])}
+              className={FILE_INPUT_CLASS}
+            />
+            {stockFileName && <p className="mt-1.5 text-xs text-emerald-700">불러옴: {stockFileName}</p>}
           </div>
           {busy && <p className="text-sm text-slate-500">읽는 중...</p>}
           {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
