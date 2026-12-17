@@ -149,11 +149,22 @@ export function ReceivingTool() {
 
   async function downloadSlip() {
     const XLSX = await import("xlsx");
-    const ws = XLSX.utils.aoa_to_sheet(buildSlipSheet(rows));
+    const slip = buildSlipSheet(rows);
+    const ws = XLSX.utils.aoa_to_sheet(slip);
     ws["!cols"] = [{ wch: 16 }, { wch: 12 }, { wch: 12 }];
+    // 이지어드민 업로드는 엑셀이 저장한 방식(상품코드 칸이 '텍스트' 서식 + 공유 문자열)만 읽는다.
+    // SheetJS 기본 저장(일반 서식 + 칸 안 문자열)은 상품코드를 빈 값으로 읽어 반영되지 않았다.
+    for (let r = 1; r < slip.length; r++) {
+      const cell = ws[XLSX.utils.encode_cell({ r, c: 0 })];
+      if (cell) {
+        cell.t = "s";
+        cell.v = String(cell.v);
+        cell.z = "@";
+      }
+    }
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    const out = XLSX.write(wb, { bookType: "xlsx", type: "array", bookSST: true });
     download(out, `이지어드민_입고전표_일괄업로드_${label}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   }
 
