@@ -11,6 +11,7 @@ import { CopyEmailList, buildEmailList } from "@/components/dealer-orders/CopyEm
 import { updateDealerOrderItemsAdmin } from "@/lib/actions/dealer-order-admin";
 import { OrderNumberEditor } from "@/components/dealer-orders/OrderNumberEditor";
 import type { DealerOrderAdminRow, DealerCatalogRow } from "@/lib/types/database.types";
+import { checkOrderStock, formatSnapshotAge, isSnapshotStale, type StockCheckInfo } from "@/lib/utils/order-stock-check";
 
 const currency = (n: number) =>
   new Intl.NumberFormat("ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 }).format(n);
@@ -147,9 +148,11 @@ function computeDemoRatioWarnings(items: DealerOrderAdminRow["dealer_order_items
 export function OrderDetailModal({
   order,
   catalog,
+  stockInfo,
 }: {
   order: DealerOrderAdminRow & { order_date: string };
   catalog: DealerCatalogRow[];
+  stockInfo?: StockCheckInfo;
 }) {
   const [open, setOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -164,6 +167,12 @@ export function OrderDetailModal({
   const items = useMemo(() => order.dealer_order_items ?? [], [order.dealer_order_items]);
   const totalQty = items.reduce((sum, it) => sum + it.quantity, 0);
   const demoRatioWarnings = useMemo(() => computeDemoRatioWarnings(items), [items]);
+  // 재고 확인(읽기 전용) — 입금 확인 전 draft 주문에만 표시한다.
+  const stockCheck = useMemo(
+    () => (stockInfo ? checkOrderStock(order, stockInfo) : null),
+    [order, stockInfo]
+  );
+  const showStock = !!stockCheck?.applicable;
   const itemsSubtotal = items.reduce((sum, it) => sum + it.unit_price * it.quantity, 0);
   const shippingFee = Number(order.auto_shipping_fee ?? 0) + Number(order.manual_shipping_fee ?? 0);
   // 입금 확인 시 관리자가 견적서에 맞춰 직접 고쳐 입력한 금액이 있으면 그것을, 없으면(아직 입금 전) 상품 공급가액 + 배송비로 계산한 예상 금액을 보여준다.
@@ -363,6 +372,36 @@ export function OrderDetailModal({
                 </div>
               )}
 
+              {showStock && stockInfo && stockCheck && (
+                <div
+                  className={`mb-4 rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                    stockCheck.shortCount > 0
+                      ? "border-red-200 bg-red-50 text-red-700"
+                      : stockCheck.tightCount > 0
+                        ? "border-amber-200 bg-amber-50 text-amber-800"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  <p className="font-semibold">
+                    {stockCheck.shortCount > 0
+                      ? `재고 부족 ${stockCheck.shortCount}개 품목 — 아래 표의 빨간 줄을 확인하세요`
+                      : stockCheck.tightCount > 0
+                        ? `이 주문만 보면 재고는 충분하지만, 다른 대기 주문과 합치면 모자란 품목이 ${stockCheck.tightCount}개 있습니다`
+                        : stockCheck.unknownCount > 0
+                          ? `재고 정보가 없는 품목이 ${stockCheck.unknownCount}개 있습니다`
+                          : "모든 품목의 재고가 충분합니다"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] opacity-80">
+                    재고 기준: 이지어드민 현재고조회 파일 {stockInfo.snapshotAt ? new Date(stockInfo.snapshotAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "—"} ({formatSnapshotAge(stockInfo.snapshotAt)}) · 가용재고는 접수·송장 수량을 뺀 값입니다
+                  </p>
+                  {isSnapshotStale(stockInfo.snapshotAt) && (
+                    <p className="mt-1 font-semibold text-red-700">
+                      ⚠ 재고 파일이 오래됐습니다. 재고 최신화에서 새 현재고조회 파일을 올린 뒤 다시 확인하세요.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {!isEditing ? (
                 <>
                   <Table>
@@ -375,12 +414,15 @@ export function OrderDetailModal({
                         <Th className="text-right">단가</Th>
                         <Th className="text-right">공급가액</Th>
                         <Th className="text-right">세액</Th>
+                        {showStock && <Th>재고</Th>}
                         <Th>비고</Th>
                       </Tr>
                     </Thead>
                     <tbody>
-                      {items.map((it, i) => (
-                        <Tr key={i}>
+                      {items.map((it, i) => {
+                        const line = stockCheck?.lines[it.product_id];
+                        return (
+                        <Tr key={i} className={line?.status === "short" ? "bg-red-50" : undefined}>
                           <Td className="text-slate-400">{i + 1}</Td>
                           <Td>{it.products?.sku ? <CopyableCell text={it.products.sku} mono /> : "—"}</Td>
                           <Td>{it.products?.name ? <CopyableCell text={it.products.name} /> : "—"}</Td>
@@ -388,9 +430,27 @@ export function OrderDetailModal({
                           <Td className="text-right">{currency(it.unit_price)}</Td>
                           <Td className="text-right">{currency(it.unit_price * it.quantity)}</Td>
                           <Td className="text-right">{currency(itemVat(it))}</Td>
+                          {showStock && (
+                            <Td className="whitespace-nowrap text-xs">
+                              {!line || line.available === null ? (
+                                <span className="text-slate-400">정보 없음</span>
+                              ) : line.status === "short" ? (
+                                <span className="font-semibold text-red-600">
+                                  가용 {line.available}개 · {line.shortBy}개 부족
+                                </span>
+                              ) : line.status === "tight" ? (
+                                <span className="font-semibold text-amber-600">
+                                  가용 {line.available}개 · 다른 대기 주문 {line.pendingOthers}개
+                                </span>
+                              ) : (
+                                <span className="text-emerald-600">가용 {line.available}개</span>
+                              )}
+                            </Td>
+                          )}
                           <Td>{it.is_demo && <Badge tone="purple">데모</Badge>}</Td>
                         </Tr>
-                      ))}
+                        );
+                      })}
                       {shippingFee > 0 && (
                         <Tr>
                           <Td className="text-slate-400">{items.length + 1}</Td>
@@ -400,6 +460,7 @@ export function OrderDetailModal({
                           <Td className="text-right">{currency(shippingSupply)}</Td>
                           <Td className="text-right">{currency(shippingSupply)}</Td>
                           <Td className="text-right">{currency(shippingVat)}</Td>
+                          {showStock && <Td></Td>}
                           <Td></Td>
                         </Tr>
                       )}

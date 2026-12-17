@@ -9,6 +9,7 @@ import { buildShippingListRowsByOrder } from "@/lib/utils/shipping-list";
 import { dispatchOrderNumber } from "@/lib/utils/dispatch-sheet";
 import { BatchDispatchCancel } from "@/components/dealer-orders/DispatchCancelButtons";
 import type { DealerOrderAdminRow, DealerCatalogRow } from "@/lib/types/database.types";
+import type { StockCheckInfo } from "@/lib/utils/order-stock-check";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +76,31 @@ export default async function DealerOrdersPage({
 
   const rows = (orders ?? []) as unknown as (DealerOrderAdminRow & { order_date: string })[];
 
+  // 주문 확인용 재고 확인(읽기 전용): 이지어드민 현재고조회 파일을 올려 반영한 가용재고
+  // (inventory.current_stock − reserved_stock)와, 아직 입금 확인 전인 다른 주문들의 수량 합계.
+  const [{ data: invRows }, { data: lastSnap }, { data: pendingRows }] = await Promise.all([
+    supabase.from("inventory").select("product_id, current_stock, reserved_stock"),
+    supabase.from("inventory_snapshots").select("snapshot_at").order("snapshot_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase
+      .from("dealer_order_items")
+      .select("product_id, quantity, dealer_orders!inner(status, stock_deducted)")
+      .eq("dealer_orders.status", "draft")
+      .eq("dealer_orders.stock_deducted", false),
+  ]);
+  const stockByProduct: Record<string, number> = {};
+  for (const r of (invRows ?? []) as unknown as { product_id: string; current_stock: number; reserved_stock: number }[]) {
+    stockByProduct[r.product_id] = Number(r.current_stock ?? 0) - Number(r.reserved_stock ?? 0);
+  }
+  const pendingByProduct: Record<string, number> = {};
+  for (const r of (pendingRows ?? []) as unknown as { product_id: string; quantity: number }[]) {
+    pendingByProduct[r.product_id] = (pendingByProduct[r.product_id] ?? 0) + Number(r.quantity ?? 0);
+  }
+  const stockInfo: StockCheckInfo = {
+    stockByProduct,
+    pendingByProduct,
+    snapshotAt: (lastSnap as { snapshot_at: string } | null)?.snapshot_at ?? null,
+  };
+
   // 발주서(제이디로지스 엑셀) 기록 — 최근 20건. 주문 옆 "발주 완료" 표시와 다시 내려받기에 쓴다.
   const { data: batchData } = await supabase
     .from("dispatch_batches")
@@ -134,7 +160,7 @@ export default async function DealerOrdersPage({
         </CardHeader>
         <CardContent className="p-0">
           {error && <p className="p-5 text-sm text-red-600">{error.message}</p>}
-          <DealerOrdersTable rows={rows} shippingRowsByOrder={shippingRowsByOrder} catalog={catalogRows} dispatchLabels={dispatchLabels} />
+          <DealerOrdersTable rows={rows} shippingRowsByOrder={shippingRowsByOrder} catalog={catalogRows} dispatchLabels={dispatchLabels} stockInfo={stockInfo} />
         </CardContent>
       </Card>
 
