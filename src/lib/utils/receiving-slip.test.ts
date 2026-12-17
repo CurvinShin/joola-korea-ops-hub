@@ -58,6 +58,27 @@ describe("parseBarcodeRows", () => {
   });
 });
 
+describe("parseBarcodeRows - 다른 머리글 이름", () => {
+  it("NetSuite 품목 마스터처럼 UPC Code / Display Name 머리글도 읽는다", () => {
+    const m = parseBarcodeRows([
+      ["SKU", "ASIN", "Display Name", "Class", "Internal ID", "UPC Code"],
+      ["Blade Sealing Service", null, "Blade Sealing Service", "Others", 14764, null],
+      ["01630", null, "The Brighton Table X-legs only", "Equipment", 33617, "4002560016305"],
+      ["01630", null, "The Brighton Table X-legs only", "Equipment", 33617, "4002560016305"],
+      ["600477", null, "JOOLA Dash Pickleball Paddle - Bolt Blue", "Paddle", 1, 4070116004779],
+    ]);
+    expect(m.size).toBe(2);
+    expect(m.get("01630")?.upc).toBe("4002560016305");
+    expect(m.get("01630")?.item).toBe("The Brighton Table X-legs only");
+    expect(m.get("600477")?.upc).toBe("4070116004779");
+  });
+  it("EAN, GTIN 머리글도 허용하고, UPC가 들어간 다른 열 이름은 UPC로 보지 않는다", () => {
+    expect(parseBarcodeRows([["SKU", "EAN"], ["1001", "4070116000917"]]).size).toBe(1);
+    expect(parseBarcodeRows([["SKU", "GTIN Number"], ["1001", "4070116000917"]]).size).toBe(1);
+    expect(parseBarcodeRows([["SKU", "UPC Count"], ["1001", "4070116000917"]]).size).toBe(0);
+  });
+});
+
 describe("isValidEan13", () => {
   it("검산 숫자", () => {
     expect(isValidEan13("4070116004779")).toBe(true);

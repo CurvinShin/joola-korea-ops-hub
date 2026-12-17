@@ -116,12 +116,13 @@ export function parseBarcodeRows(rows: Row[]): Map<string, BarcodeInfo> {
   for (let r = 0; r < Math.min(rows.length, 20); r++) {
     const cells = rows[r].map((c) => text(c).toLowerCase());
     const s = cells.findIndex((c) => c === "sku");
-    const u = cells.findIndex((c) => c === "upc" || c === "barcode" || c === "바코드");
+    // "UPC", "UPC Code"(NetSuite 품목 마스터), "Barcode", "EAN", "GTIN", "바코드" 모두 허용한다.
+    const u = cells.findIndex((c) => c === "barcode" || c === "바코드" || /^(upc|ean|gtin)([ _-]?(code|no|number))?$/.test(c));
     if (s !== -1 && u !== -1) {
       hdr = r;
       skuCol = s;
       upcCol = u;
-      itemCol = cells.findIndex((c) => c === "item" || c === "item name" || c === "name");
+      itemCol = cells.findIndex((c) => c === "item" || c === "item name" || c === "name" || c === "display name");
       break;
     }
   }
