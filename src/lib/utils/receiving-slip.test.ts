@@ -6,6 +6,7 @@ import {
   isValidEan13,
   parseBarcodeRows,
   parsePackingRows,
+  parseStockFileCodes,
   REGISTRATION_HEADER,
 } from "./receiving-slip";
 
@@ -131,5 +132,47 @@ describe("buildReceivingRows / 전표 / 상품등록", () => {
   it("바코드를 못 찾으면 목록에 남긴다", () => {
     const rows = buildReceivingRows({ lines, hub, manualCodes: {}, excluded });
     expect(buildRegistrationSheet(rows, new Map()).missingBarcode).toEqual(["600477"]);
+  });
+});
+
+describe("parseStockFileCodes - 현재고조회 파일에서 상품코드 읽기", () => {
+  const html = `<table>
+    <tr><td>공급처</td><td>상품코드</td><td>상품명</td><td>가용재고</td></tr>
+    <tr><td>스포츠스쿼드</td><td>07860</td><td>600477 JOOLA Dash Pickleball Paddle - Bolt Blue</td><td>0</td></tr>
+    <tr><td>스포츠스쿼드</td><td>07861</td><td>율라코리아600478 JOOLA Dash &amp; Co - Crash Aqua</td><td>0</td></tr>
+    <tr><td>스포츠스쿼드</td><td>1234</td><td>600999 짧은 코드</td><td>0</td></tr>
+    <tr><td>스포츠스쿼드</td><td>07862</td><td>설명 없는 상품</td><td>0</td></tr>
+    <tr><td>스포츠스쿼드</td><td>09999</td><td>600477 중복 SKU</td><td>0</td></tr>
+  </table>`;
+
+  it("SKU(상품명 맨 앞 숫자) → 5자리 상품코드, 앞의 0을 유지한다", () => {
+    const m = parseStockFileCodes(html);
+    expect(m.get("600477")).toBe("07860");
+    expect(m.get("600478")).toBe("07861");
+  });
+
+  it("5자리가 아닌 코드와 SKU가 없는 줄은 건너뛰고, 중복 SKU는 먼저 나온 값을 쓴다", () => {
+    const m = parseStockFileCodes(html);
+    expect(m.has("600999")).toBe(false);
+    expect(m.size).toBe(2);
+  });
+
+  it("머리글이 없으면 빈 결과", () => {
+    expect(parseStockFileCodes("<table><tr><td>a</td></tr></table>").size).toBe(0);
+  });
+
+  it("Hub에 코드가 없으면 파일의 코드를 쓰고, Hub 코드가 있으면 Hub 코드를 우선한다", () => {
+    const lines = [
+      { sku: "600477", name: "Dash", qty: 5 },
+      { sku: "600556", name: "Perseus", qty: 3 },
+      { sku: "999999", name: "Unknown", qty: 1 },
+    ];
+    const hub = new Map([["600556", { name: "Perseus", ezadmin_code: "05451" }]]);
+    const fileCodes = new Map([["600477", "07860"], ["600556", "99999"]]);
+    const rows = buildReceivingRows({ lines, hub, manualCodes: {}, excluded: new Set(), fileCodes });
+    expect(rows[0].code).toBe("07860");
+    expect(rows[0].status).toBe("ready");
+    expect(rows[1].code).toBe("05451");
+    expect(rows[2].status).toBe("needsRegistration");
   });
 });

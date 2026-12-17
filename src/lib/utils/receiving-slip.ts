@@ -155,6 +155,46 @@ export function isValidEzadminCode(code: string): boolean {
   return /^\d{5}$/.test(code.trim());
 }
 
+/**
+ * 이지어드민 '현재고조회' 파일(HTML 형식의 .xls)에서 SKU → 상품코드를 읽는다.
+ * SKU는 상품명 맨 앞의 숫자(예: "600477 JOOLA Dash ...")이고, 상품코드는 5자리 숫자여야 한다.
+ * 같은 SKU가 여러 줄이면 먼저 나온 값을 쓴다.
+ */
+export function parseStockFileCodes(html: string): Map<string, string> {
+  const strip = (v: string) =>
+    v
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .trim();
+  const rows = html.match(/<tr[\s\S]*?<\/tr>/gi) ?? [];
+  let codeCol = -1;
+  let nameCol = -1;
+  const out = new Map<string, string>();
+  for (const row of rows) {
+    const cells = (row.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) ?? []).map(strip);
+    if (codeCol < 0) {
+      codeCol = cells.indexOf("상품코드");
+      nameCol = cells.indexOf("상품명");
+      if (codeCol < 0 || nameCol < 0) {
+        codeCol = -1;
+        nameCol = -1;
+      }
+      continue;
+    }
+    const code = (cells[codeCol] ?? "").trim();
+    const name = (cells[nameCol] ?? "").replace(/^율라코리아/, "").trim();
+    const m = name.match(/^(\d{3,})/);
+    if (!m || !isValidEzadminCode(code)) continue;
+    if (!out.has(m[1])) out.set(m[1], code);
+  }
+  return out;
+}
+
 export type RowStatus = "ready" | "needsRegistration" | "excluded";
 
 export interface ReceivingRow {
@@ -180,13 +220,16 @@ export function buildReceivingRows(params: {
   hub: Map<string, { name: string; ezadmin_code: string | null }>;
   manualCodes: Record<string, string>;
   excluded: Set<string>;
+  /** 이지어드민 현재고조회 파일에서 읽은 SKU → 상품코드 (Hub에 코드가 없을 때만 쓴다). */
+  fileCodes?: Map<string, string>;
 }): ReceivingRow[] {
-  const { lines, hub, manualCodes, excluded } = params;
+  const { lines, hub, manualCodes, excluded, fileCodes } = params;
   return lines.map((l) => {
     const h = hub.get(l.sku) ?? null;
     const hubCode = h?.ezadmin_code && h.ezadmin_code.trim() !== "" ? h.ezadmin_code.trim() : null;
     const typed = (manualCodes[l.sku] ?? "").trim();
-    const code = hubCode ?? (isValidEzadminCode(typed) ? typed : null);
+    const fromFile = fileCodes?.get(l.sku) ?? null;
+    const code = hubCode ?? (isValidEzadminCode(typed) ? typed : null) ?? fromFile;
     const isExcluded = excluded.has(l.sku);
     return {
       sku: l.sku,
