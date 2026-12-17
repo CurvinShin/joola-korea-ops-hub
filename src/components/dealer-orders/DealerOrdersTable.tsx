@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/Input";
 import { Table, Thead, Tr, Th, Td } from "@/components/ui/Table";
 import { DealerOrderRowActions } from "@/components/dealer-orders/DealerOrderRowActions";
 import { OrderDetailModal } from "@/components/dealer-orders/OrderDetailModal";
+import { checkOrderStock, type StockCheckInfo } from "@/lib/utils/order-stock-check";
 import { CopyEmailList, buildEmailList } from "@/components/dealer-orders/CopyEmailList";
 import { ShippingListCopyButton } from "@/components/dealer-orders/ShippingListCopyButton";
 import { DispatchButton } from "@/components/dealer-orders/DispatchButton";
@@ -49,11 +50,13 @@ export function DealerOrdersTable({
   shippingRowsByOrder,
   catalog,
   dispatchLabels = {},
+  stockInfo,
 }: {
   rows: (DealerOrderAdminRow & { order_date: string; dispatch_batch_id?: string | null })[];
   shippingRowsByOrder: Record<string, string[][]>;
   catalog: DealerCatalogRow[];
   dispatchLabels?: Record<string, string>;
+  stockInfo?: StockCheckInfo;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sortKey, setSortKey] = useState<SortKey>("created_desc");
@@ -263,7 +266,18 @@ export function DealerOrdersTable({
                   )}
                 </Td>
                 <Td>
-                  <OrderDetailModal order={o} catalog={catalog} />
+                  <OrderDetailModal order={o} catalog={catalog} stockInfo={stockInfo} />
+                  {stockInfo && (() => {
+                    const st = checkOrderStock(o, stockInfo);
+                    if (!st.applicable) return null;
+                    if (st.shortCount > 0)
+                      return <span className="mt-0.5 block text-[10px] font-semibold text-red-600">재고 부족 {st.shortCount}개 품목</span>;
+                    if (st.tightCount > 0)
+                      return <span className="mt-0.5 block text-[10px] font-semibold text-amber-600">다른 주문과 합치면 부족 {st.tightCount}개 품목</span>;
+                    if (st.unknownCount > 0)
+                      return <span className="mt-0.5 block text-[10px] text-slate-400">재고 정보 없음 {st.unknownCount}개 품목</span>;
+                    return <span className="mt-0.5 block text-[10px] text-emerald-600">재고 확인 완료</span>;
+                  })()}
                 </Td>
                 <Td>
                   <Badge tone={o.order_type === "demo" ? "purple" : "slate"}>
