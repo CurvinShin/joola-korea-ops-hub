@@ -25,7 +25,7 @@ import type { SubmitResult } from "@/lib/actions/partner-applications";
 // 직원이 승인하면 기존 시설에 연결되어 재계약서가 만들어진다. 정산 계좌·증빙 파일은 받지 않는다.
 
 // 신청자가 동의한 재계약 안내문의 버전(= 확정일). 안내문을 바꾸면 같이 올린다.
-const RENEWAL_NOTICE_VERSION = "2027-renewal-1";
+const RENEWAL_NOTICE_VERSION = "2027-renewal-2";
 
 const optionalText = z.string().trim().max(200).optional().or(z.literal(""));
 

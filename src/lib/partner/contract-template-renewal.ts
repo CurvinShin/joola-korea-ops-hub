@@ -14,7 +14,7 @@ import {
 // 이 문구는 법무 검토 전 초안이다. 바꾸면 RENEWAL_CONTRACT_TEMPLATE_VERSION을 올려야 한다
 // (이미 서명된 계약서에는 영향이 없다: 계약서는 만들어질 때의 문구를 그대로 DB에 저장한다).
 
-export const RENEWAL_CONTRACT_TEMPLATE_VERSION = "2027-renewal-2";
+export const RENEWAL_CONTRACT_TEMPLATE_VERSION = "2027-renewal-3";
 
 export interface RenewalContractInput {
   facilityName: string;

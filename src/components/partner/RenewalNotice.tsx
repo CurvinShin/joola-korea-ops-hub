@@ -21,7 +21,7 @@ const BLOCKS: Block[] = [
       `Pro Court: 시타(데모)용 ${RENEWAL_DEMO_PADDLES.pro.demo}개 + 디스플레이용 ${RENEWAL_DEMO_PADDLES.pro.display}개, 총 ${renewalPaddleTotal("pro")}개`,
       `Edge Court: 시타(데모)용 ${RENEWAL_DEMO_PADDLES.edge.demo}개 + 디스플레이용 ${RENEWAL_DEMO_PADDLES.edge.display}개, 총 ${renewalPaddleTotal("edge")}개`,
       `Champion Court: 시타(데모)용 ${RENEWAL_DEMO_PADDLES.champion.demo}개 + 디스플레이용 ${RENEWAL_DEMO_PADDLES.champion.display}개, 총 ${renewalPaddleTotal("champion")}개`,
-      `패들의 종류(모델)는 JOOLA가 지정하며, ${renewalPaddleMixText()}의 비율을 기준으로 합니다. JOOLA의 모든 신제품이 후원 대상은 아닙니다.`,
+      `패들의 종류(모델)는 JOOLA가 지정하며, ${renewalPaddleMixText()}의 비율을 기준으로 합니다. 수량이 나누어떨어지지 않으면 JOOLA가 이 비율에 가깝게 조정합니다. JOOLA의 모든 신제품이 후원 대상은 아닙니다.`,
       "시타용 패들은 이용자 시타(체험)에, 디스플레이용 패들은 시설 안 진열에 사용하며, 후원 패들은 판매하지 않습니다.",
     ],
   },

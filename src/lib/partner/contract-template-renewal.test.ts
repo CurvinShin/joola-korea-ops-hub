@@ -36,11 +36,11 @@ describe("renderRenewalContract", () => {
 
   it("등급별 후원 수량이 계약서에 명확히 적힌다", () => {
     const pro = contractPlainText(renderRenewalContract({ ...base, tier: "pro" }));
-    expect(pro).toContain("시타(데모)용 10개, 디스플레이용 10개, 합계 20개");
+    expect(pro).toContain("시타(데모)용 7개, 디스플레이용 7개, 합계 14개");
     const edge = contractPlainText(renderRenewalContract({ ...base, tier: "edge" }));
-    expect(edge).toContain("시타(데모)용 6개, 디스플레이용 6개, 합계 12개");
+    expect(edge).toContain("시타(데모)용 4개, 디스플레이용 4개, 합계 8개");
     const champion = contractPlainText(renderRenewalContract({ ...base, tier: "champion" }));
-    expect(champion).toContain("시타(데모)용 4개, 디스플레이용 4개, 합계 8개");
+    expect(champion).toContain("시타(데모)용 3개, 디스플레이용 3개, 합계 6개");
   });
 
   it("패들 구성 비율과 크레딧 폐지, 기본 지급품 추가 없음 문구가 있다", () => {
