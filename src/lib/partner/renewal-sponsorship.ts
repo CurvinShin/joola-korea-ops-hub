@@ -5,9 +5,9 @@ import type { FacilityTier } from "@/lib/types/database.types";
 // 안내 이메일 문구(허브 '재계약 관리'에 저장된 글)는 직접 고쳐야 한다.
 
 export const RENEWAL_DEMO_PADDLES: Record<FacilityTier, { demo: number; display: number }> = {
-  pro: { demo: 10, display: 10 },
-  edge: { demo: 6, display: 6 },
-  champion: { demo: 4, display: 4 },
+  pro: { demo: 7, display: 7 },
+  edge: { demo: 4, display: 4 },
+  champion: { demo: 3, display: 3 },
 };
 
 // 후원 패들의 급(프로급·엣지급·챔피언급) 구성 비율(%). 합계 100.
