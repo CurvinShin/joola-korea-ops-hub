@@ -311,6 +311,14 @@ export function OrderDetailModal({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                {/* 주문 확정(입금 확인) 전에도 받을 수 있다 — 회사 승인 보고용 */}
+                <a
+                  href={`/dealer-orders/${order.id}/export`}
+                  className="text-xs font-medium text-brand-600 hover:underline"
+                  title="이 주문을 엑셀(행·열)로 내려받습니다. 확정 전에도 받을 수 있습니다."
+                >
+                  엑셀 다운로드
+                </a>
                 {canEdit && !isEditing && (
                   <button
                     type="button"
