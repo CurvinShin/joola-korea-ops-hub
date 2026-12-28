@@ -8,8 +8,11 @@
  *     rounded to the nearest ₩100.
  *   - apparel: flat 60% off MSRP for every dealer regardless of their
  *     individual discount rate, no VAT adjustment, rounded to the nearest ₩1.
- *   - demo purchase ("데모구매"): 65% off MSRP by default, VAT excluded first,
- *     same rounding as hardgoods. Applies uniformly across product types —
+ *   - demo purchase ("데모구매"): 65% off MSRP by default. The discounted
+ *     amount IS the supply price (공급가액) — MSRP is NOT divided by 1.1
+ *     first; 경리나라 adds the 10% VAT on top when the 견적서 is created
+ *     (changed 2026-12-28 to match how demo lines were actually quoted, e.g.
+ *     28,900 MSRP -> 10,100). Rounded to the nearest ₩100. Applies uniformly across product types —
  *     dealers never receive free samples, a demo purchase is simply billed
  *     at this fixed discount instead of the dealer's normal rate. A product
  *     can carry its own demo discount (products.demo_discount_percent, e.g.
@@ -51,7 +54,8 @@ export function calcApparelPrice(mapPrice: number): number {
 
 export function calcDemoPrice(mapPrice: number, demoDiscountPercent?: number | null): number {
   const discount = (demoDiscountPercent ?? DEFAULT_DEMO_DISCOUNT_PERCENT) / 100;
-  return clampNonNegative(round100((mapPrice / (1 + VAT_RATE)) * (1 - discount)));
+  // 소비자가에서 할인한 금액이 곧 공급가액이다 (부가세는 경리나라에서 따로 10% 추가).
+  return clampNonNegative(round100(mapPrice * (1 - discount)));
 }
 
 /**
