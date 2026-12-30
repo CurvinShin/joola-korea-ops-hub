@@ -226,6 +226,7 @@ export default async function OrderPage({
               reorder={reorder}
               promos={promos}
               savedCart={savedCartLines}
+              dealerName={dealer?.name ?? ""}
             />
           ) : (
             <p className="py-8 text-center text-sm text-slate-400">등록된 제품이 없습니다.</p>

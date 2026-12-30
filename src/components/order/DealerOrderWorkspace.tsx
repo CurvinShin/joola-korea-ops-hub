@@ -143,9 +143,11 @@ export function DealerOrderWorkspace({
   reorder,
   promos = [],
   savedCart = [],
+  dealerName = "",
 }: {
   catalog: DealerCatalogRow[];
   discountRate: number;
+  dealerName?: string;
   editOrder?: EditOrderPrefill | null;
   reorder?: ReorderPrefill | null;
   promos?: DealerPromo[];
@@ -154,7 +156,7 @@ export function DealerOrderWorkspace({
   const promoByProduct = useMemo(() => buildPromoByProduct(promos), [promos]);
   const [restoredNotice, setRestoredNotice] = useState<{ restored: number; dropped: number } | null>(null);
   return (
-    <CartProvider discountRate={discountRate} promoByProduct={promoByProduct}>
+    <CartProvider discountRate={discountRate} promoByProduct={promoByProduct} dealerName={dealerName}>
       {editOrder && <EditOrderBootstrap editOrder={editOrder} />}
       <SavedCartSync
         savedLines={savedCart}

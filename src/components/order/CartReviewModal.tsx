@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCart, calcCartTotals } from "@/components/order/CartContext";
 import { placeDealerCartOrder, updateDealerCartOrder } from "@/lib/actions/dealer-portal";
 import { Button } from "@/components/ui/Button";
+import * as XLSX from "xlsx";
+import type { ExportOrder } from "@/lib/utils/order-export";
+import { buildOrderWorkbook, orderExportFilename } from "@/lib/utils/order-export-xlsx";
 
 const currency = (n: number) =>
   new Intl.NumberFormat("ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 }).format(n);
@@ -62,6 +65,7 @@ export function CartReviewModal() {
     clear,
     editingOrderId,
     editingOrderLabel,
+    dealerName,
   } = useCart();
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -69,6 +73,30 @@ export function CartReviewModal() {
   if (!isOpen) return null;
 
   const { lines, subtotal, vat, estimatedTotal } = calcCartTotals(items, discountRate, promoByProduct);
+
+  // 주문을 접수(확정)하기 전에도 지금 담긴 내용을 엑셀로 받아 회사 승인 보고에 쓸 수 있다. 주문은 바뀌지 않는다.
+  function handleDownloadExcel() {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+    const order: ExportOrder = {
+      dealerName,
+      orderNumber: null,
+      orderDate: today,
+      statusLabel: editingOrderId ? "수정 중 (아직 저장 전)" : "주문 전 (아직 접수되지 않음)",
+      orderTypeLabel: "장바구니",
+      shippingFee: 0,
+      confirmedTotal: null,
+      items: lines.map((l) => ({
+        sku: l.sku,
+        ezadminCode: null,
+        name: String(l.name ?? "").replace(/^\s*\d+\.?\s+/, ""),
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+        msrp: l.mapPrice,
+        isDemo: l.isDemo,
+      })),
+    };
+    XLSX.writeFile(buildOrderWorkbook(order), orderExportFilename(order));
+  }
 
   function handleSubmit() {
     const wasEditingOrderId = editingOrderId;
@@ -207,6 +235,9 @@ export function CartReviewModal() {
           )}
 
           <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={handleDownloadExcel} disabled={lines.length === 0}>
+              엑셀 다운로드
+            </Button>
             <Button variant="secondary" onClick={handleClose}>
               {result?.ok ? "닫기" : "취소"}
             </Button>

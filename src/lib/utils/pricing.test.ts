@@ -29,3 +29,20 @@ describe("calcDealerUnitPrice — 데모구매", () => {
     expect(calcDealerUnitPrice({ ...base, mapPrice: 141900, isDemo: true })).toBe(calcDemoPrice(141900));
   });
 });
+
+describe("데모가격 — 실제 상품 예시 (공급가 = 소비자가 x 35%, 부가세는 경리나라에서 추가)", () => {
+  const base = { productType: "hardgoods" as const, discountRatePercent: 35, isDemo: true };
+
+  it("DASH(소비자가 69,000원, 고정 공급가 38,600원)의 데모는 24,200원", () => {
+    expect(calcDealerUnitPrice({ ...base, mapPrice: 69000, fixedDealerPrice: 38600 })).toBe(24200);
+  });
+
+  it("소비자가 469,000원 패들의 데모는 164,200원", () => {
+    expect(calcDealerUnitPrice({ ...base, mapPrice: 469000 })).toBe(164200);
+  });
+
+  it("일반 주문은 데모 계산의 영향을 받지 않는다 (DASH 고정 공급가 38,600원)", () => {
+    expect(calcDealerUnitPrice({ ...base, isDemo: false, mapPrice: 69000, fixedDealerPrice: 38600 })).toBe(38600);
+  });
+});
+
