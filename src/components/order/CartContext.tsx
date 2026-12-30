@@ -24,6 +24,8 @@ export interface CartItem {
 interface CartContextValue {
   items: CartItem[];
   discountRate: number;
+  // 엑셀 주문서에 적을 딜러 이름(없어도 동작).
+  dealerName: string;
   // 지금 진행 중인 프로모션(상품 id별). 데모구매 외의 품목 가격 표시에 쓴다.
   promoByProduct: PromoByProduct;
   // 기존 주문을 고치는 중이면 그 주문 id/표시용 라벨이 들어간다 (예:
@@ -53,9 +55,11 @@ function lineKey(productId: string, isDemo: boolean) {
 export function CartProvider({
   discountRate,
   promoByProduct = {},
+  dealerName = "",
   children,
 }: {
   discountRate: number;
+  dealerName?: string;
   promoByProduct?: PromoByProduct;
   children: ReactNode;
 }) {
@@ -123,6 +127,7 @@ export function CartProvider({
     () => ({
       items,
       discountRate,
+      dealerName,
       promoByProduct,
       editingOrderId,
       editingOrderLabel,
@@ -138,6 +143,7 @@ export function CartProvider({
     [
       items,
       discountRate,
+      dealerName,
       promoByProduct,
       editingOrderId,
       editingOrderLabel,

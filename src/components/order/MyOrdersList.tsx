@@ -131,6 +131,10 @@ export function MyOrdersList({ orders }: { orders: MyOrderRow[] }) {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              {/* 확정(입금 확인) 전에도 받을 수 있다 — 회사 승인 보고용 */}
+              <a href={`/order/export/${o.id}`} className="text-xs text-brand-600 hover:underline">
+                엑셀
+              </a>
               {o.status === "draft" && (
                 <a href={`/order?edit=${o.id}`} className="text-xs text-brand-600 hover:underline">
                   수정
